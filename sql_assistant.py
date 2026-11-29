@@ -65,7 +65,7 @@ def chat(messages):
         "messages": messages,
         "think": False,
         "stream": False,
-        "options": {"temperature": 0},
+        "options": {"temperature": 0, "seed" : 42},
     }
     r = requests.post(OLLAMA_URL, json=payload, timeout=120)
     r.raise_for_status()
