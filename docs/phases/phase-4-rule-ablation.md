@@ -1,5 +1,5 @@
 # Phase 4: Rule ablation
-Date: 2026-11-29   Commit/tag: <hash>
+Date: 2026-11-29   Commit/tag: 382057d
 
 ## Goal
 Find out which of the 8 prompt rules do any measurable work, before deleting or adding rules.
