@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Text-to-SQL</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    textarea { width: 100%; height: 80px; font: inherit; padding: .5rem; box-sizing: border-box; }
+    button { margin-top: .5rem; padding: .5rem 1.2rem; font: inherit; cursor: pointer; }
+    pre { background: #f4f4f4; padding: .8rem; overflow-x: auto; }
+    table { border-collapse: collapse; width: 100%; margin-top: .5rem; }
+    th, td { border: 1px solid #ccc; padding: .35rem .6rem; text-align: left; }
+    th { background: #eee; }
+    .error { color: #b00020; }
+    .note { color: #666; font-size: .9rem; }
+  </style>
+</head>
+<body>
+  <h1>Ask your database</h1>
+
+  <form method="post" id="f">
+    <textarea name="question" placeholder="e.g. name and id of top 10 employees by sales" required>{{ question }}</textarea>
+    <button type="submit" id="btn">Run</button>
+  </form>
+
+  {% if error %}<p class="error">Could not answer: {{ error }}</p>{% endif %}
+
+  {% if sql %}
+    <h3>Generated SQL</h3>
+    <pre>{{ sql }}</pre>
+  {% endif %}
+
+  {% if cols %}
+    <h3>Result ({{ rows|length }} rows)</h3>
+    {% if rows|length >= max_rows %}
+      <p class="note">Showing the first {{ max_rows }} rows only.</p>
+    {% endif %}
+    <table>
+      <tr>{% for c in cols %}<th>{{ c }}</th>{% endfor %}</tr>
+      {% for row in rows %}
+        <tr>{% for v in row %}<td>{{ v }}</td>{% endfor %}</tr>
+      {% endfor %}
+    </table>
+  {% endif %}
+
+  <script>
+    // disable the button while the model runs so a double click doesn't queue two requests
+    document.getElementById("f").addEventListener("submit", function () {
+      var b = document.getElementById("btn");
+      b.disabled = true; b.textContent = "Running...";
+    });
+  </script>
+</body>
+</html>
