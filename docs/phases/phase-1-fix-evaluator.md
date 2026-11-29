@@ -1,6 +1,5 @@
 # Phase 1: Fix the evaluator
-Date: 2026-11-29   Commit/tag: <hash or eval-repair-v1>
-
+Date: 2026-11-29   Commit/tag: e243419
 ## Goal
 Make the development scores trustworthy before changing the prompt, so that a later change in score can be blamed on the prompt and not on the evaluator.
 

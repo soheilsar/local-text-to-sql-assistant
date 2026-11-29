@@ -1,5 +1,5 @@
 # Phase 3: Sealed test set
-Date: 2026-11-29   Commit/tag: <hash or eval-repair-v1>
+Date: 2026-11-29   Commit/tag: e243419
 
 ## Goal
 Have questions that no prompt change has been tuned on, so the final score of a configuration is not inflated by memorising known failures.

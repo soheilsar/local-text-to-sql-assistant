@@ -1,5 +1,5 @@
 # Phase 2: Error categories and saved runs
-Date: 2026-11-29   Commit/tag: <hash or eval-repair-v1>
+Date: 2026-11-29   Commit/tag: e243419
 
 ## Goal
 Classify every failure into logical/dialectal errors, wrong routing between views, and silent failures, and save each run so that runs can be compared later.
