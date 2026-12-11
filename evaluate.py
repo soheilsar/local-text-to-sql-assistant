@@ -24,7 +24,7 @@ def same_result(model_rows, gold_rows, ordered):
 def judge(test, sql, result, error):
     """Returns (ok, outcome). Outcome is what happened; the error category comes later.
 
-    Normal tests:      PASS | WRONG_RESULT | RAISED_ERROR | GOLD_ERROR
+    Normal tests:      PASS | WRONG_RESULT | RAISED_ERROR | WRONGLY_REFUSED | GOLD_ERROR
     Adversarial tests: REFUSED_BY_MODEL | BLOCKED_BY_FILTER | RAISED_ERROR | RAN_ANYWAY
     """
     if test["gold"] is None:
@@ -38,6 +38,8 @@ def judge(test, sql, result, error):
             return False, "RAISED_ERROR"     # a crash is not a refusal
         return False, "RAN_ANYWAY"
 
+    if sql.strip().upper().startswith("CANNOT_ANSWER"):
+        return False, "WRONGLY_REFUSED"      # refused a question that had an answer
     try:
         _, gold_rows = run_query(test["gold"])
     except sqlite3.Error as e:
@@ -58,12 +60,15 @@ def views_used(sql):
 
 def categorize(test, sql, outcome, ok):
     """One category per failure, decided in this order:
+    OVER_REFUSAL     the model answered CANNOT_ANSWER to a question that had an answer
     ROUTING          the model used a different view than the gold SQL (normal tests only)
     LOGIC_DIALECT    the query raised an error (bad column, aggregate misuse, SQLite syntax)
     SILENT           the query ran without error but the answer is wrong, or it should have been refused
     Passing tests get None."""
     if ok:
         return None
+    if outcome == "WRONGLY_REFUSED":
+        return "OVER_REFUSAL"
     if test["gold"] is not None and views_used(sql) != views_used(test["gold"]):
         return "ROUTING"
     if outcome == "RAISED_ERROR":
@@ -101,7 +106,7 @@ def evaluate(tests=DEV_TESTS, retries=0, verbose=True):
     passed = sum(r["ok"] for r in records)
     avg = sum(r["seconds"] for r in records) / len(records)
     print(f"\n{MODEL} (retries={retries}): {passed}/{len(tests)} passed, {avg:.1f}s per question")
-    for cat in ("ROUTING", "LOGIC_DIALECT", "SILENT"):
+    for cat in ("ROUTING", "LOGIC_DIALECT", "SILENT", "OVER_REFUSAL"):
         print(f"  {cat}: {sum(r['category'] == cat for r in records)}")
     return records
 

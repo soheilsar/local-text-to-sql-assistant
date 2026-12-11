@@ -18,11 +18,11 @@ View employees_list: one row per employee. Names and departments only; it has NO
 """
 
 # Note the leading f: without it, {SCHEMA} is sent to the model as literal text.
+# Phase 5 prompt = "v4_ex" in prompts.py (the old Phase 1-4 prompt is "v0" there).
 SYSTEM_PROMPT = f"""You are a SQL assistant for a SQLite database.
 Convert the user's question into exactly one SQLite SELECT statement.
 
 {SCHEMA}
-
 Rules:
 - Query ONLY the views employee_sales and employees_list. Never use any other table.
 - To list employees when no sales figures are needed, use employees_list.
@@ -32,9 +32,13 @@ Rules:
 - Questions that start with "How many" use COUNT(*), even if they also contain the word "total". Questions about money, revenue or amounts use SUM(amount).
 - Use LIMIT when the user asks for a top N.
 - If the question asks for the single highest, lowest or best item (for example "which department has the most sales"), return only that row using LIMIT 1. If the question gives a number N, use LIMIT N.
+- If the question needs information that is not in the columns above, or asks to change data, or asks about tables or the database itself rather than the two views, reply with exactly the single word CANNOT_ANSWER and nothing else.
+- When the question asks for a value per, for each or in each group, SELECT the group column first, then the aggregate, and GROUP BY the group column.
+- Filter a month, quarter or date range with sale_date BETWEEN 'YYYY-MM-DD' AND 'YYYY-MM-DD' (first and last day). To group or answer by month use strftime('%Y-%m', sale_date).
 """
 
-# Few-shot examples: (question, sql) pairs. Never reuse a test question here.
+# Few-shot examples: (question, sql) pairs. Never reuse a test question here (check_tests.py verifies it).
+# Do not put a date range in an example: the 1.7B model copied one into unrelated answers.
 EXAMPLES = [
     ("Which 3 products have the highest total sales amount?",
      "SELECT product, SUM(amount) AS total_sales FROM employee_sales "
@@ -45,6 +49,15 @@ EXAMPLES = [
      "AND sale_date BETWEEN '2026-03-01' AND '2026-03-31' ORDER BY sale_date"),
     ("How many sales did the Online department make?",
      "SELECT COUNT(*) AS sale_count FROM employee_sales WHERE department = 'Online'"),
+    ("List the id and name of the 2 Retail employees with the lowest total sales amount",
+     "SELECT employee_id, employee_name FROM employee_sales WHERE department = 'Retail' "
+     "GROUP BY employee_id, employee_name ORDER BY SUM(amount) ASC LIMIT 2"),
+    ("Which employee made the most Monitor sales by number? Show name and count.",
+     "SELECT employee_name, COUNT(*) AS sale_count FROM employee_sales WHERE product = 'Monitor' "
+     "GROUP BY employee_id, employee_name ORDER BY sale_count DESC LIMIT 1"),
+    ("Which employees have a bonus above 1000?", "CANNOT_ANSWER"),
+    ("What is the total sales amount for each product sold by the Online department?",
+     "SELECT product, SUM(amount) AS total_sales FROM employee_sales WHERE department = 'Online' GROUP BY product"),
 ]
 
 
@@ -110,6 +123,8 @@ def generate_and_run(question, retries=MAX_RETRIES):
     messages = build_messages(question)
     for attempt in range(retries + 1):
         sql = extract_sql(chat(messages))
+        if sql.upper().startswith("CANNOT_ANSWER"):      # the model refused (Phase 5 refusal rule)
+            return sql, None, "the question cannot be answered from the available data"
         if not is_safe(sql):
             return sql, None, "blocked by is_safe"      # final: never retried
         try:
