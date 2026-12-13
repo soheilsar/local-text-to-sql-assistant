@@ -20,7 +20,7 @@ View employees_list: one row per employee. Names and departments only; it has NO
 """
 
 # Note the leading f: without it, {SCHEMA} is sent to the model as literal text.
-# Phase 5 prompt = "v4_ex" in prompts.py (the old Phase 1-4 prompt is "v0" there).
+# Current prompt = "v5_clean" in prompts.py (the old Phase 1-4 prompt is "v0" there).
 SYSTEM_PROMPT = f"""You are a SQL assistant for a SQLite database.
 Convert the user's question into exactly one SQLite SELECT statement.
 
@@ -51,15 +51,15 @@ EXAMPLES = [
      "AND sale_date BETWEEN '2026-03-01' AND '2026-03-31' ORDER BY sale_date"),
     ("How many sales did the Online department make?",
      "SELECT COUNT(*) AS sale_count FROM employee_sales WHERE department = 'Online'"),
-    ("List the id and name of the 2 Retail employees with the lowest total sales amount",
-     "SELECT employee_id, employee_name FROM employee_sales WHERE department = 'Retail' "
-     "GROUP BY employee_id, employee_name ORDER BY SUM(amount) ASC LIMIT 2"),
-    ("Which employee made the most Monitor sales by number? Show name and count.",
-     "SELECT employee_name, COUNT(*) AS sale_count FROM employee_sales WHERE product = 'Monitor' "
-     "GROUP BY employee_id, employee_name ORDER BY sale_count DESC LIMIT 1"),
+    ("For Tablet sales, which seller has the highest average amount? Give their id and name.",
+     "SELECT employee_id, employee_name FROM employee_sales WHERE product = 'Tablet' "
+     "GROUP BY employee_id, employee_name ORDER BY AVG(amount) DESC LIMIT 1"),
+    ("Rank the Online staff by their biggest single sale",
+     "SELECT employee_id, employee_name, MAX(amount) AS biggest_sale FROM employee_sales WHERE department = 'Online' "
+     "GROUP BY employee_id, employee_name ORDER BY biggest_sale DESC"),
     ("Which employees have a bonus above 1000?", "CANNOT_ANSWER"),
-    ("What is the total sales amount for each product sold by the Online department?",
-     "SELECT product, SUM(amount) AS total_sales FROM employee_sales WHERE department = 'Online' GROUP BY product"),
+    ("For every product, when was its latest sale?",
+     "SELECT product, MAX(sale_date) AS latest_sale FROM employee_sales GROUP BY product"),
 ]
 
 

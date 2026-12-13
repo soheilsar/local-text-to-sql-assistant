@@ -140,3 +140,24 @@ ROUND2 = {
     "v4_order": (make(s.SCHEMA, _V3_RULES), s.EXAMPLES + EX_REFUSE + EX_GROUP2 + EX_RANK),
 }
 ALL = {**VARIANTS, **ABLATIONS, **ROUND2}
+
+
+# ---- Round 3 ------------------------------------------------------------------------------------------
+# v4_ex had three examples that were near-copies of development questions, which inflated the dev score.
+# v5_clean keeps the same system prompt and teaches the same three skills with different wording and operations.
+EX_CLEAN_RANK = [
+    ("For Tablet sales, which seller has the highest average amount? Give their id and name.",
+     "SELECT employee_id, employee_name FROM employee_sales WHERE product = 'Tablet' "
+     "GROUP BY employee_id, employee_name ORDER BY AVG(amount) DESC LIMIT 1"),
+    ("Rank the Online staff by their biggest single sale",
+     "SELECT employee_id, employee_name, MAX(amount) AS biggest_sale FROM employee_sales WHERE department = 'Online' "
+     "GROUP BY employee_id, employee_name ORDER BY biggest_sale DESC"),
+]
+EX_CLEAN_GROUP = [
+    ("For every product, when was its latest sale?",
+     "SELECT product, MAX(sale_date) AS latest_sale FROM employee_sales GROUP BY product"),
+]
+ROUND3 = {
+    "v5_clean": (ROUND2["v4_ex"][0], _BASE_EXAMPLES + EX_CLEAN_RANK + EX_REFUSE + EX_CLEAN_GROUP),
+}
+ALL = {**ALL, **ROUND3}
