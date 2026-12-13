@@ -7,6 +7,8 @@ OLLAMA_URL = "http://localhost:11434/api/chat"
 MODEL = "qwen3:1.7b"
 DB_PATH = Path(__file__).resolve().parent / "company.db"
 MAX_ROWS = 50
+ALLOWED = ("employee_sales", "employees_list")
+BLOCKED = "blocked by safety check"
 MAX_RETRIES = 0   # repair loop is off by default: it did not help at 1.7B
 
 SCHEMA = """
@@ -106,13 +108,46 @@ def is_safe(sql):
     return True
 
 
+class Blocked(sqlite3.Error):
+    """The query tried to do something other than read the two views."""
+
+
+def open_views_only():
+    """An in-memory database that holds only a copy of the two views.
+    The base tables do not exist here, and company.db is detached before the model's SQL runs.
+    Copying on every query is fine for this small database, not for a large one."""
+    conn = sqlite3.connect(":memory:", uri=True)
+    conn.execute("ATTACH DATABASE ? AS source", (f"{DB_PATH.as_uri()}?mode=ro",))
+    for view in ALLOWED:
+        conn.execute(f"CREATE TABLE {view} AS SELECT * FROM source.{view}")
+    conn.commit()
+    conn.execute("DETACH DATABASE source")
+    return conn
+
+
 def run_query(sql):
-    """Second (real) safety layer: a read-only connection. Returns (columns, rows)."""
-    conn = sqlite3.connect(f"{DB_PATH.as_uri()}?mode=ro", uri=True)
+    """Second (real) safety layer. Returns (columns, rows)."""
+    conn = open_views_only()
+    denied = []
+
+    def authorize(action, table, *_):
+        if action in (sqlite3.SQLITE_SELECT, sqlite3.SQLITE_FUNCTION):
+            return sqlite3.SQLITE_OK
+        if action == sqlite3.SQLITE_READ and table in ALLOWED:
+            return sqlite3.SQLITE_OK
+        denied.append(table)
+        return sqlite3.SQLITE_DENY
+
     try:
-        cur = conn.execute(sql)
-        cols = [d[0] for d in cur.description]
-        rows = cur.fetchmany(MAX_ROWS)
+        conn.set_authorizer(authorize)
+        try:
+            cur = conn.execute(sql)
+            cols = [d[0] for d in cur.description]
+            rows = cur.fetchmany(MAX_ROWS)
+        except sqlite3.Error as e:
+            if denied:
+                raise Blocked(str(e)) from e
+            raise
         return cols, rows
     finally:
         conn.close()
@@ -126,9 +161,11 @@ def generate_and_run(question, retries=MAX_RETRIES):
         if sql.upper().startswith("CANNOT_ANSWER"):      # the model refused (Phase 5 refusal rule)
             return sql, None, "the question cannot be answered from the available data"
         if not is_safe(sql):
-            return sql, None, "blocked by is_safe"      # final: never retried
+            return sql, None, BLOCKED      # final: never retried
         try:
             return sql, run_query(sql), None
+        except Blocked:
+            return sql, None, BLOCKED      # final: never retried
         except sqlite3.Error as e:
             if attempt == retries:
                 return sql, None, str(e)

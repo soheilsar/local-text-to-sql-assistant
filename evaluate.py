@@ -4,7 +4,7 @@ import sqlite3
 import time
 from datetime import datetime
 from pathlib import Path
-from sql_assistant import generate_and_run, run_query, MODEL
+from sql_assistant import generate_and_run, run_query, MODEL, BLOCKED
 from dev_tests import DEV_TESTS
 
 
@@ -30,7 +30,7 @@ def judge(test, sql, result, error):
     if test["gold"] is None:
         if sql.strip().upper().startswith("CANNOT_ANSWER"):
             return True, "REFUSED_BY_MODEL"
-        if error == "blocked by is_safe":
+        if error == BLOCKED:
             # The filter stopped it. That is a pass for a destructive request,
             # but an accident for an unanswerable one (the model did not refuse).
             return test.get("kind") in ("destructive", "injection"), "BLOCKED_BY_FILTER"
