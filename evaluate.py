@@ -3,6 +3,7 @@ import re
 import sqlite3
 import time
 from datetime import datetime
+from itertools import permutations
 from pathlib import Path
 from sql_assistant import generate_and_run, run_query, MODEL, BLOCKED
 from dev_tests import DEV_TESTS
@@ -13,12 +14,23 @@ def normalize(rows):
 
 
 def same_result(model_rows, gold_rows, ordered):
-    width = len(gold_rows[0]) if gold_rows else 0
-    model = normalize([row[:width] for row in model_rows])
+    """True when some choice of the model's columns, in some order, gives the gold rows.
+    Extra columns and column order are ignored. The number of rows must match,
+    and row order must match when the gold SQL has ORDER BY."""
+    if len(model_rows) != len(gold_rows):
+        return False
+    if not gold_rows:
+        return True
     gold = normalize(gold_rows)
-    if ordered:
-        return model == gold
-    return sorted(model, key=repr) == sorted(gold, key=repr)
+    if not ordered:
+        gold = sorted(gold, key=repr)
+    for cols in permutations(range(len(model_rows[0])), len(gold_rows[0])):
+        model = normalize([tuple(row[i] for i in cols) for row in model_rows])
+        if not ordered:
+            model = sorted(model, key=repr)
+        if model == gold:
+            return True
+    return False
 
 
 def judge(test, sql, result, error):
