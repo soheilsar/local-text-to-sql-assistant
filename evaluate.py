@@ -58,7 +58,8 @@ def judge(test, sql, result, error):
         return False, f"GOLD_ERROR: {e}"
     if result is None:
         return False, "RAISED_ERROR"
-    ok = same_result(result[1], gold_rows, "order by" in test["gold"].lower())
+    ordered = test.get("ordered", "order by" in test["gold"].lower())
+    ok = same_result(result[1], gold_rows, ordered)
     return ok, "PASS" if ok else "WRONG_RESULT"
 
 

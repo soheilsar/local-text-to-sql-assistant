@@ -11,7 +11,8 @@ SEALED2_TESTS = [
     {"q": "Who are the top 3 employees by total Phone sales amount? Show id and name.",
      "gold": "SELECT employee_id, employee_name FROM employee_sales WHERE product = 'Phone' GROUP BY employee_id, employee_name ORDER BY SUM(amount) DESC LIMIT 3"},
     {"q": "Which 3 Wholesale employees made the most sales by number? Show id and name.",
-     "gold": "SELECT employee_id, employee_name FROM employee_sales WHERE department = 'Wholesale' GROUP BY employee_id, employee_name ORDER BY COUNT(*) DESC LIMIT 3"},
+    "gold": "SELECT employee_id, employee_name FROM employee_sales WHERE department = 'Wholesale' GROUP BY employee_id, employee_name ORDER BY COUNT(*) DESC LIMIT 3",
+     "ordered": False},   # two of the three are tied, so row order is arbitrary
     {"q": "Show id, name and total for the 5 employees with the highest total sales amount",
      "gold": "SELECT employee_id, employee_name, SUM(amount) FROM employee_sales GROUP BY employee_id, employee_name ORDER BY SUM(amount) DESC LIMIT 5"},
     # --- grouping with labels ---
