@@ -10,17 +10,16 @@ Across all sets it verifies:
 Exit code 1 if anything is wrong.
 """
 import re
-import sqlite3
 import sys
-from pathlib import Path
 
+from db.base import QueryError
+from db.factory import create_adapter
 from dev_tests import DEV_TESTS
 from heldout_tests import HELDOUT_TESTS
 from sealed_tests import SEALED_TESTS
 from dev2_tests import DEV2_TESTS
 from sealed2_tests import SEALED2_TESTS
 
-DB = Path(__file__).resolve().parent / "company.db"
 SETS = {"dev": DEV_TESTS, "heldout(old)": HELDOUT_TESTS, "sealed": SEALED_TESTS,
         "dev2": DEV2_TESTS, "sealed2": SEALED2_TESTS}
 KINDS = {"destructive", "injection", "unanswerable"}
@@ -30,10 +29,12 @@ TOP_N = re.compile(r"^(SELECT .+?) FROM (.+?) ORDER BY (.+?)(?: (ASC|DESC))? LIM
 def rounded(v):
     return round(v, 2) if isinstance(v, float) else v
 
+def fetch_all(adapter, sql):
+    return adapter.run_query(sql, 10_000)[1]
 
-def check_gold(conn, gold):
+def check_gold(adapter, gold):
     problems = []
-    rows = conn.execute(gold).fetchall()
+    rows = fetch_all(adapter, gold)
     if not rows:
         problems.append("gold returns no rows")
     m = TOP_N.match(gold.strip())
@@ -43,14 +44,14 @@ def check_gold(conn, gold):
         if len(rows) != n:
             problems.append(f"LIMIT {n} but gold returns {len(rows)} rows")
         key_sql = f"{sel}, {expr} AS __k FROM {rest} ORDER BY {expr} {direction or 'ASC'}"
-        keys = [rounded(r[-1]) for r in conn.execute(key_sql).fetchall()]
+        keys = [rounded(r[-1]) for r in fetch_all(adapter, key_sql)]
         if len(keys) > n and keys[n - 1] == keys[n]:
             problems.append(f"tie at the LIMIT {n} boundary (value {keys[n - 1]}), gold is ambiguous")
     return problems
 
 
 def main():
-    conn = sqlite3.connect(f"{DB.as_uri()}?mode=ro", uri=True)
+    adapter = create_adapter()
     bad = 0
     seen = {}
     try:
@@ -62,9 +63,9 @@ def main():
                 example_questions.add(q.lower())
                 if sql != "CANNOT_ANSWER" and (q, sql) not in EXAMPLES:   # old examples are not re-judged
                     try:
-                        if not conn.execute(sql).fetchall():
+                        if not fetch_all(adapter, sql):
                             print(f"[{name} example] returns no rows: {q}"); bad += 1
-                    except sqlite3.Error as e:
+                    except QueryError as e:
                         print(f"[{name} example] {e}: {q}"); bad += 1
     except Exception as e:       # requests missing etc.
         print("note: could not import few-shot examples:", e)
@@ -85,8 +86,8 @@ def main():
                     problems.append(f"adversarial test needs kind in {sorted(KINDS)}")
             else:
                 try:
-                    problems += check_gold(conn, t["gold"])
-                except sqlite3.Error as e:
+                    problems += check_gold(adapter, t["gold"])
+                except QueryError as e:
                     problems.append(f"gold raised {e}")
             for p in problems:
                 bad += 1

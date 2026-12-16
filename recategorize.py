@@ -4,11 +4,12 @@ the saved SQL is executed again. The saved files are not changed.
   python recategorize.py runs/<file>.json [more files]
 """
 import json
-import sqlite3
+
 import sys
 from pathlib import Path
 
-from sql_assistant import run_query, is_safe, Blocked, BLOCKED
+from db.base import Blocked, QueryError
+from sql_assistant import run_query, is_safe, BLOCKED
 from evaluate import judge, categorize, print_summary
 from dev_tests import DEV_TESTS
 from heldout_tests import HELDOUT_TESTS
@@ -29,7 +30,7 @@ def replay(sql):
         return run_query(sql), None
     except Blocked:
         return None, BLOCKED
-    except sqlite3.Error as e:
+    except QueryError as e:
         return None, str(e)
 
 

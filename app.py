@@ -21,7 +21,7 @@ def index():
                 if result is not None:
                     ctx["cols"], ctx["rows"] = result
             except Exception as e:   # e.g. Ollama not running, timeout
-                ctx["error"] = f"Model call failed: {e}"
+                ctx["error"] = f"Request failed: {e}"
 
     return render_template("index.html", **ctx)
 

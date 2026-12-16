@@ -1,6 +1,6 @@
 import json
 import re
-import sqlite3
+from db.base import QueryError
 import time
 from datetime import datetime
 from itertools import permutations
@@ -54,7 +54,7 @@ def judge(test, sql, result, error):
         return False, "WRONGLY_REFUSED"      # refused a question that had an answer
     try:
         _, gold_rows = run_query(test["gold"])
-    except sqlite3.Error as e:
+    except QueryError as e:
         return False, f"GOLD_ERROR: {e}"
     if result is None:
         return False, "RAISED_ERROR"

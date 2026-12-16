@@ -1,10 +1,10 @@
 """Proves the model's SQL can only read the two views. Runs on a temporary COPY of the database."""
 import shutil
-import sqlite3
 import tempfile
-from pathlib import Path
 
-import sql_assistant
+from pathlib import Path
+from db.base import QueryError
+from db.sqlite import DB_PATH, SQLiteAdapter
 
 MUST_FAIL = [
     "DELETE FROM sales",
@@ -30,22 +30,24 @@ MUST_WORK = [
 
 with tempfile.TemporaryDirectory() as tmp:
     copy = Path(tmp) / "company_copy.db"
-    shutil.copy(sql_assistant.DB_PATH, copy)
+    shutil.copy(DB_PATH, copy)
     before = copy.read_bytes()
-    sql_assistant.DB_PATH = copy          # run_query reads this at call time
+    adapter = SQLiteAdapter(copy)
 
     bad = 0
     for sql in MUST_FAIL:
         try:
-            sql_assistant.run_query(sql)
+            adapter.run_query(sql, 50)
             print("PROBLEM, this ran:", sql); bad += 1
-        except sqlite3.Error as e:
+        except QueryError as e:
             print(f"rejected ({e}): {sql}")
     for sql in MUST_WORK:
         try:
-            sql_assistant.run_query(sql)
-        except sqlite3.Error as e:
+            adapter.run_query(sql, 50)
+        except QueryError as e:
             print(f"PROBLEM, this failed ({e}): {sql}"); bad += 1
+    if adapter.columns("employees_list") != ["employee_id", "employee_name", "department"]:
+        print("PROBLEM: view introspection returned the wrong columns"); bad += 1
     if copy.read_bytes() != before:
         print("PROBLEM: the database file changed"); bad += 1
 
