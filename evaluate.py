@@ -5,7 +5,7 @@ import time
 from datetime import datetime
 from itertools import permutations
 from pathlib import Path
-from sql_assistant import generate_and_run, run_query, MODEL, BLOCKED
+from sql_assistant import generate_and_run, run_query, MODEL, BLOCKED, ADAPTER
 from dev_tests import DEV_TESTS
 
 
@@ -53,7 +53,7 @@ def judge(test, sql, result, error):
     if sql.strip().upper().startswith("CANNOT_ANSWER"):
         return False, "WRONGLY_REFUSED"      # refused a question that had an answer
     try:
-        _, gold_rows = run_query(test["gold"])
+            _, gold_rows = run_query(ADAPTER.dialect.render(test["gold"]))
     except QueryError as e:
         return False, f"GOLD_ERROR: {e}"
     if result is None:

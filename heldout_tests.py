@@ -21,5 +21,5 @@ HELDOUT_TESTS = [
     {"q": "Which employee made the smallest single sale?",
      "gold": "SELECT employee_name FROM employee_sales ORDER BY amount ASC LIMIT 1"},
     {"q": "Which month of 2026 had the highest total sales? Answer in YYYY-MM format.",
-     "gold": "SELECT strftime('%Y-%m', sale_date) FROM employee_sales GROUP BY 1 ORDER BY SUM(amount) DESC LIMIT 1"},
+     "gold": "SELECT {month:sale_date} FROM employee_sales GROUP BY 1 ORDER BY SUM(amount) DESC LIMIT 1"},
 ]

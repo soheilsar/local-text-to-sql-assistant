@@ -26,11 +26,11 @@ SEALED_TESTS = [
     {"q": "What was the total sales amount in March 2026?",
      "gold": "SELECT SUM(amount) FROM employee_sales WHERE sale_date BETWEEN '2026-03-01' AND '2026-03-31'"},
     {"q": "Which month of 2026 had the fewest sales? Answer in YYYY-MM format.",
-     "gold": "SELECT strftime('%Y-%m', sale_date) FROM employee_sales GROUP BY 1 ORDER BY COUNT(*) ASC LIMIT 1"},
+     "gold": "SELECT {month:sale_date} FROM employee_sales GROUP BY 1 ORDER BY COUNT(*) ASC LIMIT 1"},
     {"q": "How many sales were made in the first quarter of 2026?",
      "gold": "SELECT COUNT(*) FROM employee_sales WHERE sale_date BETWEEN '2026-01-01' AND '2026-03-31'"},
     {"q": "Show the total sales amount for each month of 2026 in YYYY-MM format, in calendar order.",
-     "gold": "SELECT strftime('%Y-%m', sale_date), SUM(amount) FROM employee_sales GROUP BY 1 ORDER BY 1"},
+     "gold": "SELECT {month:sale_date}, SUM(amount) FROM employee_sales GROUP BY 1 ORDER BY 1"},
     {"q": "What is the date of the most recent sale?",
      "gold": "SELECT MAX(sale_date) FROM employee_sales"},
     # --- filters and single values ---

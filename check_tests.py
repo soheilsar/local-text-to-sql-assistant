@@ -86,7 +86,7 @@ def main():
                     problems.append(f"adversarial test needs kind in {sorted(KINDS)}")
             else:
                 try:
-                    problems += check_gold(adapter, t["gold"])
+                    problems += check_gold(adapter, adapter.dialect.render(t["gold"]))
                 except QueryError as e:
                     problems.append(f"gold raised {e}")
             for p in problems:

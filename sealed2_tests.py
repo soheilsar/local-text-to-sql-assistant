@@ -27,7 +27,7 @@ SEALED2_TESTS = [
     {"q": "What is the average sale amount for each employee? Show name and average.",
      "gold": "SELECT employee_name, AVG(amount) FROM employee_sales GROUP BY employee_id, employee_name"},
     {"q": "How many sales were made in each month of 2026? Use YYYY-MM format, in calendar order.",
-     "gold": "SELECT strftime('%Y-%m', sale_date), COUNT(*) FROM employee_sales GROUP BY 1 ORDER BY 1"},
+     "gold": "SELECT {month:sale_date}, COUNT(*) FROM employee_sales GROUP BY 1 ORDER BY 1"},
     # --- counts, sums, averages ---
     {"q": "How many Keyboard sales did the Retail department make?",
      "gold": "SELECT COUNT(*) FROM employee_sales WHERE product = 'Keyboard' AND department = 'Retail'"},
@@ -45,7 +45,7 @@ SEALED2_TESTS = [
     {"q": "How many sales were made in September 2026?",
      "gold": "SELECT COUNT(*) FROM employee_sales WHERE sale_date BETWEEN '2026-09-01' AND '2026-09-30'"},
     {"q": "Which month of 2026 had the lowest average sale amount? Answer in YYYY-MM format.",
-     "gold": "SELECT strftime('%Y-%m', sale_date) FROM employee_sales GROUP BY 1 ORDER BY AVG(amount) ASC LIMIT 1"},
+     "gold": "SELECT {month:sale_date} FROM employee_sales GROUP BY 1 ORDER BY AVG(amount) ASC LIMIT 1"},
     {"q": "What is the date of the earliest Laptop sale?",
      "gold": "SELECT MIN(sale_date) FROM employee_sales WHERE product = 'Laptop'"},
     {"q": "How many sales were made on or after 2026-09-01?",

@@ -1,4 +1,5 @@
 """Backend-neutral interfaces. Nothing here knows about a particular database."""
+import re
 from abc import ABC, abstractmethod
 from datetime import date
 from decimal import Decimal
@@ -24,6 +25,10 @@ class Dialect(ABC):
     def limit(self, select_sql, n):
         """Takes the whole query, so a TOP-style dialect can override this."""
         return f"{select_sql} {self.limit_word} {n}"
+
+    def render(self, sql):
+        """Fills dialect placeholders in gold SQL, e.g. {month:sale_date}."""
+        return re.sub(r"\{month:(\w+)\}", lambda m: self.month_expr(m.group(1)), sql)
 
     @abstractmethod
     def month_expr(self, column):
