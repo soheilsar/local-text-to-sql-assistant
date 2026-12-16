@@ -6,20 +6,12 @@ Usage:
 
 The data is seeded, so every run produces the same database.
 """
-import random
 import sqlite3
 import sys
 from pathlib import Path
+from seed_data import generate
 
 DB_PATH = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else Path(__file__).resolve().parent / "company.db"
-
-random.seed(42)
-
-NAMES = ["Ali", "Sara", "Reza", "Mina", "Omid", "Nima", "Hana", "Kian", "Leila", "Arash",
-         "Dara", "Roya", "Sina", "Tara", "Babak", "Neda", "Farid", "Yasi", "Pouya", "Elham"]
-DEPARTMENTS = ["Retail", "Online", "Wholesale"]
-PRODUCTS = ["Laptop", "Phone", "Tablet", "Monitor", "Keyboard"]
-N_SALES = 400
 
 STRUCTURE = """
 DROP VIEW IF EXISTS employees_list;
@@ -51,14 +43,9 @@ SELECT employee_id, employee_name, department FROM employees;
 def main():
     conn = sqlite3.connect(DB_PATH)
     conn.executescript(STRUCTURE)
-    for i, name in enumerate(NAMES, 1):
-        conn.execute("INSERT INTO employees VALUES (?,?,?)", (i, name, random.choice(DEPARTMENTS)))
-    for _ in range(N_SALES):
-        conn.execute(
-            "INSERT INTO sales (employee_id, product, amount, sale_date) VALUES (?,?,?,?)",
-            (random.randint(1, len(NAMES)), random.choice(PRODUCTS),
-             round(random.uniform(50, 2000), 2),
-             f"2026-{random.randint(1, 10):02d}-{random.randint(1, 28):02d}"))
+    employees, sales = generate()
+    conn.executemany("INSERT INTO employees VALUES (?,?,?)", employees)
+    conn.executemany("INSERT INTO sales (employee_id, product, amount, sale_date) VALUES (?,?,?,?)", sales)
     conn.commit()
 
     print("Built:", DB_PATH)
