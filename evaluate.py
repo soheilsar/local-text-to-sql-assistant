@@ -120,7 +120,8 @@ def save_records(records, name):
     folder.mkdir(exist_ok=True)
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     path = folder / f"{MODEL.replace(':', '-')}_{name}_{stamp}.json"
-    path.write_text(json.dumps({"model": MODEL, "records": records}, indent=2), encoding="utf-8")
+    data = {"model": MODEL, "backend": ADAPTER.dialect.name, "records": records}
+    path.write_text(json.dumps(data, indent=2), encoding="utf-8")
     return path
 
 
