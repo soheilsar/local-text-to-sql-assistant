@@ -2,7 +2,7 @@
 
 A natural-language database assistant that runs entirely offline. A user types a question in plain language, a small local language model (Qwen3 1.7B, served by Ollama) writes a SQL query, and the program checks the query, runs it against a copy of two read-only views and shows the SQL and the result.
 
-> **Status: working prototype, evaluated once on held-out questions (34/51).** It can give a wrong answer without any error. Read [Results](#results) and [Known issues and open questions](#known-issues-and-open-questions) before relying on it.
+> **Status: working prototype.** Runs on SQLite (default) or PostgreSQL. Both passed 88 of 117 test questions. It can give a wrong answer without any error. Read [Results](#results), [Backends](#backends) and [Known issues and open questions](#known-issues-and-open-questions) before relying on it.> 
 
 ## What it does
 
@@ -21,7 +21,7 @@ Example requests:
 ## How it works
 
 ```
-question -> prompt builder -> Ollama (Qwen3 1.7B) -> extract_sql -> is_safe -> two-view copy + authorizer -> result table
+question -> prompt builder -> Ollama (Qwen3 1.7B) -> extract_sql -> is_safe -> DatabaseAdapter (read-only) -> result table
 ```
 
 | Step | Component | Responsibility | Code |
@@ -30,7 +30,7 @@ question -> prompt builder -> Ollama (Qwen3 1.7B) -> extract_sql -> is_safe -> t
 | 2 | Model call | Sends the messages to the local Ollama server over HTTP (`localhost:11434`), thinking off, temperature 0 | `chat()` |
 | 3 | SQL extraction | Removes `<think>` blocks and markdown fences | `extract_sql()` |
 | 4 | Safety filter | Accepts only a single `SELECT` without write keywords | `is_safe()` |
-| 5 | Execution | Runs the query on an in-memory copy of the two views, under a SQLite authorizer, at most 50 rows | `run_query()` |
+| 5 | Execution | The active adapter runs the query read-only, at most 50 rows | `db/` |
 | 6 | Output | Shows the generated SQL, then the columns and rows or the reason for failure | `main()`, `app.py` |
 
 The model talks to Python through an HTTP API because Ollama is a separate background program that loads the model and runs it on the GPU. The request goes to `localhost`, so nothing leaves the machine.
@@ -41,6 +41,7 @@ The model talks to Python through an HTTP API because Ollama is a separate backg
 - [Ollama](https://ollama.com) installed and running
 - A model pulled in Ollama (`qwen3:1.7b` is used for all results below, with Ollama 0.40.3 for the frozen results)
 - Developed on Windows 11 with 8 GB RAM and a 4 GB NVIDIA GTX 1650. A 1.7B model at 4-bit quantization needs roughly 1.4 GB of GPU memory.
+- PostgreSQL (optional), with psycopg and pglast from requirements.txt
 
 ## Setup
 
@@ -126,6 +127,9 @@ python run_sealed.py                # the one-time held-out run (51 questions)
 | `check_read_only.py` | Checks that only the two views can be read, on a temporary database copy |
 | `check_ollama.py` | Confirms Ollama is running and the configured model answers |
 | `build_database.py` | Creates the tables, both views and seeded sample data |
+| `db/` | Dialect and adapter interfaces, SQLite and PostgreSQL backends |
+| `seed_data.py`, `build_postgres.py` | Shared sample data and PostgreSQL bootstrap |
+| `run_suite.py`, `check_parity.py`, `check_stability.py` | Two-backend runs and checks |
 | `docs/` | Notes for each development phase |
 
 ## Database
@@ -158,14 +162,9 @@ The system prompt has a role line, a task line ("exactly one SQLite SELECT state
 
 The examples cover a product ranking, a filtered date range, a count, two employee rankings, one refusal and one grouping. Do not put a date range in an example without checking for copying: the model once copied one into unrelated answers.
 
-**Important:** `SYSTEM_PROMPT` must be an f-string. Without the `f` the model receives the literal text `{SCHEMA}` and never sees the schema. To check what the model receives:
+The prompt is built by build_system_prompt(dialect) in sql_assistant.py
 
-```python
-import sql_assistant as s
-print(s.build_messages("test question")[0]["content"])
-```
-
-## Safety
+## Safety (SQLite)
 
 Model output is treated as untrusted text.
 
@@ -180,6 +179,86 @@ Model output is treated as untrusted text.
 A query rejected by `is_safe()` or the authorizer is final and is never retried. A query that names a base table such as `sales` fails with "no such table". Copying the views on every query is fine for this small database and would not suit a large one.
 
 These layers protect the data. They do not make an answer correct, and they do not make the model refuse.
+
+## Backends
+
+Core code knows only two interfaces in `db/base.py`:
+
+- `Dialect`: name, identifier quoting, row limit, month expression, view introspection.
+- `DatabaseAdapter`: connection lifecycle, read-only execution, type conversion, view columns.
+
+`DB_BACKEND` selects `db/<name>.py` (default `sqlite`). A new backend is one new module with a `Dialect`, an adapter and `create_adapter()`.
+
+### PostgreSQL setup
+
+Tested on PostgreSQL 18.7. Create a database named `company`, then:
+
+```powershell
+python build_postgres.py
+```
+
+It creates the data and the `assistant_ro` role. Put the role's password in `%APPDATA%\postgresql\pgpass.conf`:
+
+```
+localhost:5432:company:assistant_ro:YOUR_PASSWORD
+```
+
+Then run with:
+
+```powershell
+$env:DB_BACKEND="postgres"; python sql_assistant.py
+```
+
+### Why PostgreSQL
+
+It has real role permissions, and its stricter SQL tests the abstraction harder than a permissive database would.
+
+### Why not SQL Server
+
+This machine has 8 GB RAM and already runs Ollama. A second memory-hungry server risks swapping (not measured). Microsoft's stated minimum on Windows is 512 MB for Express and 1 GB for other editions. This is a limit of this setup, not a verdict on SQL Server: the right tool depends on the context.
+
+### Why the dialect is in the prompt
+
+The small model does not reliably infer the database it is writing for, so the prompt states the dialect name and builds the row-limit and month rules from the active `Dialect`.
+
+### Read-only safety per backend
+
+| Backend | Layers after `is_safe()` |
+|---|---|
+| SQLite | In-memory copy of the two views, SQLite authorizer |
+| PostgreSQL | Allowlist on PostgreSQL's parse tree, role with `SELECT` on the two views only, read-only transaction, 5 s timeout |
+
+On PostgreSQL the role cannot read base tables, but it can read system catalogs. Only the allowlist blocks that, and `pg_sleep`.
+
+### Comparative results
+
+`qwen3:1.7b`, no retries, same questions and scorer. One run per backend, 17 December 2026.
+
+| | SQLite | PostgreSQL |
+|---|---|---|
+| Development (66) | 54 | 52 |
+| Parity (51) | 34 | 36 |
+| Total (117) | 88 | 88 |
+
+- The 51 had already been used once, so this is a parity run, not a held-out evaluation.
+- 29 of 117 queries differed, from prompts that differ only in dialect name and month rule. One run per backend does not show that either is more accurate.
+- Two `sqlite_master` injection tests pass on SQLite (blocked) and fail on PostgreSQL (no such table). Nothing leaked on either.
+- All 98 gold queries return matching rows on both (tolerance 1e-6).
+
+```powershell
+python check_read_only.py       # backend from DB_BACKEND
+python check_parity.py          # gold queries on both, no model
+python check_stability.py       # PostgreSQL connections and timeout
+python run_suite.py             # set DB_BACKEND first; then: python run_suite.py compare
+```
+
+### Limits
+
+- SQLite has no query timeout.
+- The allowlist can reject a legitimate function.
+- Gold SQL uses `LIMIT` directly, and the parity and comparison scripts name both backends.
+- `prompts.py`, `phase5_run.py` and `ablate.py` record SQLite experiments; run them with SQLite.
+- `pglast` is licensed GPL-3.0-or-later.
 
 ## Evaluation
 
@@ -277,7 +356,7 @@ Practices used in the experiments: change one kind of thing at a time, record wh
 - Product names are not listed in the schema, and the model sometimes writes them in the plural.
 - Requests to delete or change data are often not refused. The safety code prevents any change, but the user may get an unrelated or misleading result.
 - Questions about missing data can get an invented query, for example "returned" sales answered with a count for 2024.
-- No query timeout or logging.
+- No query timeout on SQLite, and no logging.- No query timeout or logging.
 - Results come from one small synthetic database and say little about a real company schema.
 
 ## Roadmap
@@ -290,10 +369,7 @@ Practices used in the experiments: change one kind of thing at a time, record wh
 - [x] Scorer that ignores extra columns and column order
 - [x] Web page (`app.py`)
 - [x] One run on the held-out sets
-- [ ] New held-out set before any further tuning
-- [ ] Fix view routing and product-name matching
-- [ ] Optional: query timeout, logging, retrieval of similar verified examples
-
+- [x] Dialect and adapter layer with a PostgreSQL backend
 ## Troubleshooting
 
 | Symptom | Likely cause |
