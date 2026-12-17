@@ -2,7 +2,7 @@
 
 A natural-language database assistant that runs entirely offline. A user types a question in plain language, a small local language model (Qwen3 1.7B, served by Ollama) writes a SQL query, and the program checks the query, runs it against a copy of two read-only views and shows the SQL and the result.
 
-> **Status: working prototype.** Runs on SQLite (default) or PostgreSQL. Both passed 88 of 117 test questions. It can give a wrong answer without any error. Read [Results](#results), [Backends](#backends) and [Known issues and open questions](#known-issues-and-open-questions) before relying on it.> 
+> **Status: working prototype.** Runs on SQLite (default) or PostgreSQL. Both passed 88 of 117 test questions. It can give a wrong answer without any error. Read [Results](#results), [Backends](#backends) and [Known issues and open questions](#known-issues-and-open-questions) before relying on it. 
 
 ## What it does
 
@@ -356,7 +356,7 @@ Practices used in the experiments: change one kind of thing at a time, record wh
 - Product names are not listed in the schema, and the model sometimes writes them in the plural.
 - Requests to delete or change data are often not refused. The safety code prevents any change, but the user may get an unrelated or misleading result.
 - Questions about missing data can get an invented query, for example "returned" sales answered with a count for 2024.
-- No query timeout on SQLite, and no logging.- No query timeout or logging.
+- No query timeout on SQLite, and no logging.
 - Results come from one small synthetic database and say little about a real company schema.
 
 ## Roadmap
