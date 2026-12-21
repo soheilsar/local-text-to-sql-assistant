@@ -1,3 +1,4 @@
+import hashlib
 import json
 import re
 from db.base import QueryError
@@ -5,7 +6,11 @@ import time
 from datetime import datetime
 from itertools import permutations
 from pathlib import Path
-from sql_assistant import generate_and_run, run_query, MODEL, BLOCKED, ADAPTER
+
+import requests
+import sql_assistant as s          # read s.MODEL at call time; a from-import would copy the old value
+from sql_assistant import generate_and_run, run_query, BLOCKED, ADAPTER
+
 from dev_tests import DEV_TESTS
 
 
@@ -114,26 +119,45 @@ def print_summary(tests, records):
             print(f"{kind}: refused by model {refused}/{len(group)}, passed {passed}/{len(group)}")
 
 
+def prompt_hash():
+    """Fingerprint of everything sent to the model except the question itself."""
+    text = json.dumps(s.build_messages("")[:-1], ensure_ascii=False)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:12]
+
+
+def ollama_version():
+    try:
+        r = requests.get(s.OLLAMA_URL.replace("/api/chat", "/api/version"), timeout=5)
+        r.raise_for_status()
+        return r.json()["version"]
+    except (requests.RequestException, KeyError, ValueError):
+        return "unknown"
+
 def save_records(records, name):
     """Writes runs/<model>_<name>_<timestamp>.json so runs can be compared later."""
     folder = Path(__file__).resolve().parent / "runs"
     folder.mkdir(exist_ok=True)
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    path = folder / f"{MODEL.replace(':', '-')}_{name}_{stamp}.json"
-    data = {"model": MODEL, "backend": ADAPTER.dialect.name, "records": records}
+    model, prompt = records[0]["model"], records[0]["prompt_hash"]
+    path = folder / f"{model.replace(':', '-')}_{name}_{stamp}.json"
+    data = {"model": model, "prompt_hash": prompt, "ollama_version": ollama_version(),
+            "backend": ADAPTER.dialect.name, "records": records}
     path.write_text(json.dumps(data, indent=2), encoding="utf-8")
     return path
 
 
 def evaluate(tests=DEV_TESTS, retries=0, verbose=True):
+    model, prompt = s.MODEL, prompt_hash()     # fixed for the whole run
     records = []
     for t in tests:
         t0 = time.perf_counter()
-        sql, result, error = generate_and_run(t["q"], retries)
+        raw_replies = []
+        sql, result, error = generate_and_run(t["q"], retries, raw_replies)
         seconds = time.perf_counter() - t0
         ok, outcome = judge(t, sql, result, error)
         category = categorize(t, sql, outcome, ok)
-        records.append({"q": t["q"], "sql": sql, "error": error, "ok": ok,
+        records.append({"q": t["q"], "model": model, "prompt_hash": prompt,
+                        "raw_replies": raw_replies, "sql": sql, "error": error, "ok": ok,
                         "outcome": outcome, "category": category, "seconds": round(seconds, 2)})
         if verbose:
             print(f"{'PASS' if ok else 'FAIL'} | {outcome:18} | {category or '':13} | {t['q']}")
@@ -144,7 +168,7 @@ def evaluate(tests=DEV_TESTS, retries=0, verbose=True):
 
     passed = sum(r["ok"] for r in records)
     avg = sum(r["seconds"] for r in records) / len(records)
-    print(f"\n{MODEL} (retries={retries}): {passed}/{len(tests)} passed, {avg:.1f}s per question")
+    print(f"\n{model} (retries={retries}): {passed}/{len(tests)} passed, {avg:.1f}s per question")
     print_summary(tests, records)
     return records
 

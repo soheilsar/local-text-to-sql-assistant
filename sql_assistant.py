@@ -116,11 +116,15 @@ def run_query(sql):
     """Second (real) safety layer, owned by the adapter. Returns (columns, rows)."""
     return ADAPTER.run_query(sql, MAX_ROWS)
 
-def generate_and_run(question, retries=MAX_RETRIES):
-    """Returns (sql, result, error). result is (columns, rows) or None."""
+def generate_and_run(question, retries=MAX_RETRIES, raw_replies=None):
+    """Returns (sql, result, error). result is (columns, rows) or None.
+    If raw_replies is a list, every unprocessed model reply is appended to it."""
     messages = build_messages(question)
     for attempt in range(retries + 1):
-        sql = extract_sql(chat(messages))
+        reply = chat(messages)
+        if raw_replies is not None:
+            raw_replies.append(reply)
+        sql = extract_sql(reply)
         if sql.upper().startswith("CANNOT_ANSWER"):      # the model refused (Phase 5 refusal rule)
             return sql, None, "the question cannot be answered from the available data"
         if not is_safe(sql):
