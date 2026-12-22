@@ -45,11 +45,16 @@ were 0 of 98 in every arm.
 5. **One regression is not a format effect:** "sales on or after 2026-09-01" passed in regex mode
    only because the model wrote an end date of 2026-12-31; every changed prompt exposed that the
    prompt has no rule for open-ended date ranges.
-
+6. **Valid JSON is not valid SQL.** In json_flag mode 3 of 117 replies were valid JSON holding broken
+   SQL: a stray `}` after a closing quote twice, and a missing closing quote once. Two of those
+   questions passed in regex mode. The schema constrains the JSON, not the string inside it. No other
+   structured arm and neither text control had such a failure. A changed prompt (v6) moved two of
+   the three, so they behave like model noise.
 ## Decision
 json_flag is the output mode for tuning and for the model comparison. The reasons are the format
 guarantee (important for a larger model that talks more) and finding 4, which is untested out of
 sample. If held-out data does not confirm finding 4, this report says so.
+The cost of json_flag at 1.7B includes these 3 questions.
 
 ## Limits
 117 questions, one run per arm, in-sample, a prompt tuned for plain text, and note, examples and

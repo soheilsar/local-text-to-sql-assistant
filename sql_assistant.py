@@ -14,8 +14,8 @@ PROMPT_ID = "v5_clean"      # a file in prompt_versions/
 MAX_RETRIES = 0   # repair loop is off by default: it did not help at 1.7B
 
 # How the model's answer is returned and read. "text" = plain reply cleaned by extract_sql().
-# The others ask for a JSON object. name: (schema key, send the schema to Ollama as `format`?)
-OUTPUT_MODE = "text"
+# Frozen in Phase 8 (docs/structured_output.md). "text" = plain reply cleaned by extract_sql().
+OUTPUT_MODE = "json_flag"
 SCHEMAS = {
     "sql": {"type": "object", "properties": {"sql": {"type": "string"}},
             "required": ["sql"], "additionalProperties": False},

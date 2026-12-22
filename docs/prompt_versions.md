@@ -24,4 +24,15 @@ and at most 2 breaks). The existence rule moved none of the 4 refusal targets.
 ## v7 (parent v5_clean, because v6 was rejected): schema
 Lists the values of product and department in the schema.
 Targets (3): Phone sales per department; Wholesale top 3 with total; the plural 'Keyboards'.
-Outcome: (to be filled)
+Outcome: 98/117 (v5_clean 99/117). Fixed all 3 targets (Wholesale top 3, Phone per department,
+'Keyboards'). Broke 4 others (2 employees with the greatest number of sales; sales per employee;
+5 employees with the highest total; every Wholesale employee), limit was 2. REJECTED. All four
+breaks are employee-level questions; the cause was not investigated.
+
+## Freeze decision (22 December 2026)
+Two versions tried, none accepted. Stopped with 2 of 4 attempts unused, deliberately: single rule or
+schema changes moved the total by -2 and -1, and a neutral sentence moved it by 0 and +5 (docs/structured_output.md),
+so further development-set gains would not be distinguishable from noise or shown to generalise.
+Frozen: prompt v5_clean, output mode json_flag, prompt hash 4c72db003b07, tag eval-frozen-v2.
+Known remaining development failures (99/117): 6 routing, 3 broken SQL strings, 4 refusals not made,
+5 wrong results.
