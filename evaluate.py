@@ -140,14 +140,15 @@ def save_records(records, name):
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     model, prompt = records[0]["model"], records[0]["prompt_hash"]
     path = folder / f"{model.replace(':', '-')}_{name}_{stamp}.json"
-    data = {"model": model, "prompt_hash": prompt, "ollama_version": ollama_version(),
+    data = {"model": model, "prompt_id": records[0]["prompt_id"], "prompt_hash": prompt,
+            "ollama_version": ollama_version(),
             "backend": ADAPTER.dialect.name, "records": records}
     path.write_text(json.dumps(data, indent=2), encoding="utf-8")
     return path
 
 
 def evaluate(tests=DEV_TESTS, retries=0, verbose=True):
-    model, prompt = s.MODEL, prompt_hash()     # fixed for the whole run
+    model, prompt, prompt_id = s.MODEL, prompt_hash(), s.PROMPT_ID     # fixed for the whole run
     records = []
     for t in tests:
         t0 = time.perf_counter()
@@ -156,7 +157,7 @@ def evaluate(tests=DEV_TESTS, retries=0, verbose=True):
         seconds = time.perf_counter() - t0
         ok, outcome = judge(t, sql, result, error)
         category = categorize(t, sql, outcome, ok)
-        records.append({"q": t["q"], "model": model, "prompt_hash": prompt,
+        records.append({"q": t["q"], "model": model, "prompt_id": prompt_id, "prompt_hash": prompt,
                         "raw_replies": raw_replies, "sql": sql, "error": error, "ok": ok,
                         "outcome": outcome, "category": category, "seconds": round(seconds, 2)})
         if verbose:

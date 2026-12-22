@@ -14,14 +14,18 @@ from dev_tests import DEV_TESTS
 from heldout_tests import HELDOUT_TESTS
 from dev2_tests import DEV2_TESTS
 import prompts
+from prompt_loader import load_prompt, prompt_ids
 
 TESTS = DEV_TESTS + HELDOUT_TESTS + DEV2_TESTS
 CATS = ("ROUTING", "LOGIC_DIALECT", "SILENT", "OVER_REFUSAL")
 
 
 def run(name):
-    prompt, examples = prompts.ALL[name]
-    s.SYSTEM_PROMPT, s.EXAMPLES = prompt, examples      # build_messages() reads these globals
+    if name in prompt_ids():                   # YAML first; prompts.py is the Phase 5 history
+        prompt, examples = load_prompt(name, s.ADAPTER.dialect)
+    else:
+        prompt, examples = prompts.ALL[name]
+    s.SYSTEM_PROMPT, s.EXAMPLES, s.PROMPT_ID = prompt, examples, name
     print(f"\n##### {name}")
     records = evaluate(TESTS, retries=0, verbose=False)
     print("saved:", save_records(records, f"phase5_{name}"))
@@ -35,14 +39,14 @@ def flips(a, b):
 
 
 if __name__ == "__main__":
-    names = sys.argv[1:] or list(prompts.VARIANTS)
-    saved = (s.SYSTEM_PROMPT, s.EXAMPLES)
+    names = sys.argv[1:] or prompt_ids()
+    saved = (s.SYSTEM_PROMPT, s.EXAMPLES, s.PROMPT_ID)
     results = {}
     try:
         for n in names:
             results[n] = run(n)
     finally:
-        s.SYSTEM_PROMPT, s.EXAMPLES = saved
+        s.SYSTEM_PROMPT, s.EXAMPLES, s.PROMPT_ID = saved
 
     print("\n================ PHASE 5 SUMMARY ================")
     print(f"{len(TESTS)} development questions. Reference = {names[0]}")

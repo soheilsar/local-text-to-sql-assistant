@@ -1,0 +1,2 @@
+prompt_id,prompt_hash,model,extraction,dev_passed,dev_total,heldout_passed,heldout_total,ollama_version,run_file,note
+v5_clean,752dc7608509,qwen3:1.7b,regex,54,66,,,0.40.3,results/dev66_v5_clean_regex.json,old held-out was 34/51 at eval-frozen-v1

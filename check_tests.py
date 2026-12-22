@@ -57,8 +57,11 @@ def main():
     try:
         from sql_assistant import EXAMPLES
         example_questions = {q.lower() for q, _ in EXAMPLES}
+
         import prompts
-        for name, (_, exs) in prompts.ALL.items():
+        from prompt_loader import load_prompt, prompt_ids
+        versions = {i: load_prompt(i, adapter.dialect) for i in prompt_ids()}
+        for name, (_, exs) in [*prompts.ALL.items(), *versions.items()]:
             for q, sql in exs:
                 example_questions.add(q.lower())
                 if sql != "CANNOT_ANSWER" and (q, sql) not in EXAMPLES:   # old examples are not re-judged
