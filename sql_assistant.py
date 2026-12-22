@@ -23,12 +23,14 @@ SCHEMAS = {
              "required": ["answerable", "sql"], "additionalProperties": False},
 }
 MODES = {"text": None, "json_sql": ("sql", True), "json_sql_prompt_only": ("sql", False),
-         "json_flag": ("flag", True)}
+         "json_flag": ("flag", True),
+         "control_a": ("note_a", False), "control_b": ("note_b", False)}   # text answers, neutral extra sentence
 FORMAT_NOTES = {
     "sql": 'Reply with a JSON object of the form {"sql": "<the SQL statement, or CANNOT_ANSWER>"} and nothing else.',
     "flag": 'Reply with a JSON object of the form {"answerable": true or false, "sql": "<the SQL statement>"} '
             'and nothing else. For a question that cannot be answered use {"answerable": false, "sql": ""} '
-            'instead of the word CANNOT_ANSWER.',
+            'instead of the word CANNOT_ANSWER.',    "note_a": "Take care to answer accurately.",
+    "note_b": "Think carefully about the question before answering.",
 }
 FORMAT_ERROR = "format error: "
 
@@ -36,9 +38,14 @@ FORMAT_ERROR = "format error: "
 ADAPTER = create_adapter()                    # backend is fixed for the life of the process
 SYSTEM_PROMPT, EXAMPLES = load_prompt(PROMPT_ID, ADAPTER.dialect)
 
+def json_key():
+    """The schema key of the current mode, or None when the answer is plain text."""
+    mode = MODES[OUTPUT_MODE]
+    return mode[0] if mode and mode[0] in SCHEMAS else None
+
 def encode_example(sql):
     """An example answer written the way the current output mode expects the model to answer."""
-    schema = MODES[OUTPUT_MODE][0] if MODES[OUTPUT_MODE] else None
+    schema = json_key()
     if schema is None:
         return sql
     if schema == "sql":
@@ -69,7 +76,7 @@ def chat(messages):
         "stream": False,
         "options": {"temperature": 0, "seed" : 42},
     }
-    if MODES[OUTPUT_MODE] and MODES[OUTPUT_MODE][1]:
+    if json_key() and MODES[OUTPUT_MODE][1]:
         payload["format"] = SCHEMAS[MODES[OUTPUT_MODE][0]]
     r = requests.post(OLLAMA_URL, json=payload, timeout=120)
     r.raise_for_status()
@@ -85,9 +92,9 @@ def extract_sql(text):
 
 def parse_reply(reply):
     """Returns (sql, format_error). In JSON modes there is no regex rescue: a bad reply is an error."""
-    if not MODES[OUTPUT_MODE]:
+    schema = json_key()
+    if schema is None:
         return extract_sql(reply), None
-    schema = MODES[OUTPUT_MODE][0]
     try:
         data = json.loads(reply)
     except ValueError:

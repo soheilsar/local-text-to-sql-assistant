@@ -2,7 +2,7 @@
 
   python format_smoke.py                    first: 1 minute, checks Ollama really enforces `format`
   python structured_run.py                  the three JSON arms (about 7 minutes each)
-  python structured_run.py json_sql         only some arms
+  python structured_run.py json_sql         only some arms and control_a control_b
 
 The reference is the saved regex run results/dev117_v5_clean_regex.json (same prompt, same questions,
 temperature 0, seed 42). Nothing here touches a held-out set.
@@ -17,7 +17,7 @@ from evaluate import evaluate, save_records
 from test_sets import DEV
 
 REFERENCE = Path(__file__).resolve().parent / "results" / "dev117_v5_clean_regex.json"
-ARMS = ["json_sql_prompt_only", "json_sql", "json_flag"]
+ARMS = ["json_sql_prompt_only", "json_sql", "json_flag"]       # also available: control_a, control_b
 
 
 def sign_test_p(broke, fixed):
