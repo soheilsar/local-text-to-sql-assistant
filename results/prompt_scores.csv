@@ -5,3 +5,4 @@ v5_clean,2c45ff6504f9,qwen3:1.7b,json_sql,96,117,,,0.40.3,results/dev117_v5_clea
 v5_clean,4c72db003b07,qwen3:1.7b,json_flag,99,117,,,0.40.3,results/dev117_v5_clean_json_flag.json,"dev117; schema {answerable, sql}, enforced"
 v5_clean,ac81866c3cbb,qwen3:1.7b,control_a,88,117,,,0.40.3,results/dev117_v5_clean_control_a.json,dev117; control: text format plus neutral sentence A
 v5_clean,76771c5d0529,qwen3:1.7b,control_b,93,117,,,0.40.3,results/dev117_v5_clean_control_b.json,dev117; control: text format plus neutral sentence B
+v6,650708f41633,qwen3:1.7b,json_flag,97,117,,,0.40.3,results/dev117_v6_json_flag.json,"dev117; v6 rules on quarters, open-ended dates, existence check"
