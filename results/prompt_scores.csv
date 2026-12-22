@@ -1,2 +1,5 @@
 prompt_id,prompt_hash,model,extraction,dev_passed,dev_total,heldout_passed,heldout_total,ollama_version,run_file,note
 v5_clean,752dc7608509,qwen3:1.7b,regex,54,66,,,0.40.3,results/dev66_v5_clean_regex.json,old held-out was 34/51 at eval-frozen-v1
+v5_clean,2c45ff6504f9,qwen3:1.7b,json_sql_prompt_only,91,117,,,0.40.3,results/dev117_v5_clean_json_sql_prompt_only.json,"dev117; JSON note and examples, schema NOT enforced"
+v5_clean,2c45ff6504f9,qwen3:1.7b,json_sql,96,117,,,0.40.3,results/dev117_v5_clean_json_sql.json,"dev117; schema {sql}, enforced"
+v5_clean,4c72db003b07,qwen3:1.7b,json_flag,99,117,,,0.40.3,results/dev117_v5_clean_json_flag.json,"dev117; schema {answerable, sql}, enforced"
