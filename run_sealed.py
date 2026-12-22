@@ -1,8 +1,8 @@
-"""The single held-out run: the 51 sealed questions on the frozen prompt.
+# PHASE 8: these questions have been seen and analysed. They are DEVELOPMENT questions now (docs/test_sets.md).
+"""RETIRED in Phase 8. The 51 sealed questions were run once and are now development questions.
 
-  python run_sealed.py
-
-Refuses to run if a sealed result already exists. Change nothing and rerun nothing after seeing it.
+The new held-out set gets its own runner after the prompt freeze. Result of the old run:
+results/qwen3-1.7b_sealed_final_20261213_121810.json
 """
 import subprocess
 from pathlib import Path
@@ -18,6 +18,7 @@ def git(*args):
 
 
 if __name__ == "__main__":
+    raise SystemExit("run_sealed.py is retired; see its docstring.")
     if list((Path(__file__).resolve().parent / "runs").glob("*sealed_final*.json")):
         raise SystemExit("A sealed run already exists in runs/. Not running again.")
     if git("status", "--porcelain", "--untracked-files=no"):

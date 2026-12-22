@@ -1,3 +1,4 @@
+# PHASE 8: these questions have been seen and analysed. They are DEVELOPMENT questions now (docs/test_sets.md).
 # Held-out set: never tune the prompt on these questions.
 # If you do, they become development questions; write fresh held-out ones.
 

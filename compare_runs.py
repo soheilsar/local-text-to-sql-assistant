@@ -9,7 +9,16 @@ from pathlib import Path
 if len(sys.argv) != 3:
     sys.exit(__doc__)
 
-a, b = (json.loads(Path(p).read_text(encoding="utf-8")) for p in sys.argv[1:])
+def load(spec):
+    """A run file, or several joined with + (their records are concatenated)."""
+    runs = [json.loads(Path(p).read_text(encoding="utf-8")) for p in spec.split("+")]
+    merged = dict(runs[0])
+    merged["records"] = [r for run in runs for r in run["records"]]
+    return merged
+
+
+a, b = load(sys.argv[1]), load(sys.argv[2])
+
 ra, rb = a["records"], b["records"]
 if [r["q"] for r in ra] != [r["q"] for r in rb]:
     sys.exit("The two runs do not contain the same questions in the same order.")

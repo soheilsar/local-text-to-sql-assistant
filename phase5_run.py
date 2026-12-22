@@ -4,19 +4,16 @@
   python phase5_run.py v0 v1        only some variants (the first one is the reference)
   python phase5_run.py v3 v3_again a_schema a_examples a_rules    controls, see prompts.py
 
-Development questions = dev + old held-out + dev2. The sealed sets are NOT used here.
+Development questions = all 117 in test_sets.py (see docs/test_sets.md).
 A single flip is noise; look at net flips between steps and repeat anything interesting.
 """
 import sys
 import sql_assistant as s
 from evaluate import evaluate, save_records
-from dev_tests import DEV_TESTS
-from heldout_tests import HELDOUT_TESTS
-from dev2_tests import DEV2_TESTS
+from test_sets import DEV as TESTS
 import prompts
 from prompt_loader import load_prompt, prompt_ids
 
-TESTS = DEV_TESTS + HELDOUT_TESTS + DEV2_TESTS
 CATS = ("ROUTING", "LOGIC_DIALECT", "SILENT", "OVER_REFUSAL")
 
 

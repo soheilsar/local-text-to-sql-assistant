@@ -1,3 +1,4 @@
+# PHASE 8: these questions have been seen and analysed. They are DEVELOPMENT questions now (docs/test_sets.md).
 # SEALED set 2 (Phase 5): new held-out questions, written BEFORE any rule changes.
 # Do NOT run during tuning. Run once, together with SEALED_TESTS, on the frozen prompt.
 # Same wording convention as dev2_tests.py ("sales amount" = money, "number of sales" = count).
