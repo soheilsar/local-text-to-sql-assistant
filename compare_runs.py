@@ -25,13 +25,14 @@ if [r["q"] for r in ra] != [r["q"] for r in rb]:
 
 for label, run in (("old", a), ("new", b)):
     print(f"{label}: {sum(r['ok'] for r in run['records'])}/{len(run['records'])}  model={run['model']}  "
-          f"prompt={run.get('prompt_hash', '?')}  ollama={run.get('ollama_version', '?')}")
+          f"prompt={run.get('prompt_hash', '?')}  output={run.get('output_mode', 'text')}  "
+          f"ollama={run.get('ollama_version', '?')}")
 print("different SQL:", sum(x["sql"] != y["sql"] for x, y in zip(ra, rb)))
 for x, y in zip(ra, rb):
     if x["ok"] != y["ok"]:
         print("FIXED:" if y["ok"] else "BROKE:", y["q"])
 
-if all("raw_replies" in r for r in rb):
+if b.get("output_mode", "text") == "text" and all("raw_replies" in r for r in rb):
     changed = [r for r in rb if r["raw_replies"][-1].strip() != r["sql"]]
     print(f"new run, replies changed by extract_sql: {len(changed)}/{len(rb)}")
     for r in changed:

@@ -141,6 +141,7 @@ def save_records(records, name):
     model, prompt = records[0]["model"], records[0]["prompt_hash"]
     path = folder / f"{model.replace(':', '-')}_{name}_{stamp}.json"
     data = {"model": model, "prompt_id": records[0]["prompt_id"], "prompt_hash": prompt,
+            "output_mode": records[0]["output_mode"],
             "ollama_version": ollama_version(),
             "backend": ADAPTER.dialect.name, "records": records}
     path.write_text(json.dumps(data, indent=2), encoding="utf-8")
@@ -149,6 +150,7 @@ def save_records(records, name):
 
 def evaluate(tests=DEV_TESTS, retries=0, verbose=True):
     model, prompt, prompt_id = s.MODEL, prompt_hash(), s.PROMPT_ID     # fixed for the whole run
+    mode = s.OUTPUT_MODE
     records = []
     for t in tests:
         t0 = time.perf_counter()
@@ -158,6 +160,8 @@ def evaluate(tests=DEV_TESTS, retries=0, verbose=True):
         ok, outcome = judge(t, sql, result, error)
         category = categorize(t, sql, outcome, ok)
         records.append({"q": t["q"], "model": model, "prompt_id": prompt_id, "prompt_hash": prompt,
+                        "output_mode": mode,
+                        "format_error": bool(error and error.startswith(s.FORMAT_ERROR)),
                         "raw_replies": raw_replies, "sql": sql, "error": error, "ok": ok,
                         "outcome": outcome, "category": category, "seconds": round(seconds, 2)})
         if verbose:
@@ -169,7 +173,8 @@ def evaluate(tests=DEV_TESTS, retries=0, verbose=True):
 
     passed = sum(r["ok"] for r in records)
     avg = sum(r["seconds"] for r in records) / len(records)
-    print(f"\n{model} (retries={retries}): {passed}/{len(tests)} passed, {avg:.1f}s per question")
+    print(f"\n{model} (retries={retries}, output={mode}): {passed}/{len(tests)} passed, {avg:.1f}s per question")
+    print(f"Format errors: {sum(r['format_error'] for r in records)}/{len(records)}")
     print_summary(tests, records)
     return records
 

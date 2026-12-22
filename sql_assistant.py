@@ -1,3 +1,4 @@
+import json
 import re
 import requests
 
@@ -12,17 +13,49 @@ BLOCKED = "blocked by safety check"
 PROMPT_ID = "v5_clean"      # a file in prompt_versions/
 MAX_RETRIES = 0   # repair loop is off by default: it did not help at 1.7B
 
+# How the model's answer is returned and read. "text" = plain reply cleaned by extract_sql().
+# The others ask for a JSON object. name: (schema key, send the schema to Ollama as `format`?)
+OUTPUT_MODE = "text"
+SCHEMAS = {
+    "sql": {"type": "object", "properties": {"sql": {"type": "string"}},
+            "required": ["sql"], "additionalProperties": False},
+    "flag": {"type": "object", "properties": {"answerable": {"type": "boolean"}, "sql": {"type": "string"}},
+             "required": ["answerable", "sql"], "additionalProperties": False},
+}
+MODES = {"text": None, "json_sql": ("sql", True), "json_sql_prompt_only": ("sql", False),
+         "json_flag": ("flag", True)}
+FORMAT_NOTES = {
+    "sql": 'Reply with a JSON object of the form {"sql": "<the SQL statement, or CANNOT_ANSWER>"} and nothing else.',
+    "flag": 'Reply with a JSON object of the form {"answerable": true or false, "sql": "<the SQL statement>"} '
+            'and nothing else. For a question that cannot be answered use {"answerable": false, "sql": ""} '
+            'instead of the word CANNOT_ANSWER.',
+}
+FORMAT_ERROR = "format error: "
 
 
 ADAPTER = create_adapter()                    # backend is fixed for the life of the process
 SYSTEM_PROMPT, EXAMPLES = load_prompt(PROMPT_ID, ADAPTER.dialect)
 
+def encode_example(sql):
+    """An example answer written the way the current output mode expects the model to answer."""
+    schema = MODES[OUTPUT_MODE][0] if MODES[OUTPUT_MODE] else None
+    if schema is None:
+        return sql
+    if schema == "sql":
+        return json.dumps({"sql": sql})
+    refused = sql == "CANNOT_ANSWER"
+    return json.dumps({"answerable": not refused, "sql": "" if refused else sql})
+
+
 def build_messages(question):
     """System prompt, then each example as a fake user/assistant exchange, then the real question."""
-    messages = [{"role": "system", "content": SYSTEM_PROMPT}]
+    system = SYSTEM_PROMPT
+    if MODES[OUTPUT_MODE]:
+        system += "\n" + FORMAT_NOTES[MODES[OUTPUT_MODE][0]]
+    messages = [{"role": "system", "content": system}]
     for q, sql in EXAMPLES:
         messages.append({"role": "user", "content": q})
-        messages.append({"role": "assistant", "content": sql})
+        messages.append({"role": "assistant", "content": encode_example(sql)})
     messages.append({"role": "user", "content": question})
     return messages
 
@@ -36,10 +69,11 @@ def chat(messages):
         "stream": False,
         "options": {"temperature": 0, "seed" : 42},
     }
+    if MODES[OUTPUT_MODE] and MODES[OUTPUT_MODE][1]:
+        payload["format"] = SCHEMAS[MODES[OUTPUT_MODE][0]]
     r = requests.post(OLLAMA_URL, json=payload, timeout=120)
     r.raise_for_status()
     return r.json()["message"]["content"]
-
 
 def extract_sql(text):
     """Remove <think> blocks and markdown fences, keep only the SQL."""
@@ -49,6 +83,26 @@ def extract_sql(text):
         text = m.group(1)
     return text.strip()
 
+def parse_reply(reply):
+    """Returns (sql, format_error). In JSON modes there is no regex rescue: a bad reply is an error."""
+    if not MODES[OUTPUT_MODE]:
+        return extract_sql(reply), None
+    schema = MODES[OUTPUT_MODE][0]
+    try:
+        data = json.loads(reply)
+    except ValueError:
+        return "", FORMAT_ERROR + "reply is not valid JSON"
+    if not isinstance(data, dict) or not isinstance(data.get("sql"), str):
+        return "", FORMAT_ERROR + "reply does not match the schema"
+    sql = data["sql"].strip()
+    if schema == "flag":
+        if not isinstance(data.get("answerable"), bool):
+            return "", FORMAT_ERROR + "reply does not match the schema"
+        if not data["answerable"]:
+            return "CANNOT_ANSWER", None
+        if not sql:
+            return "", FORMAT_ERROR + "answerable is true but sql is empty"
+    return sql, None
 
 def is_safe(sql):
     """First safety layer: one SELECT statement, no write keywords."""
@@ -73,7 +127,9 @@ def generate_and_run(question, retries=MAX_RETRIES, raw_replies=None):
         reply = chat(messages)
         if raw_replies is not None:
             raw_replies.append(reply)
-        sql = extract_sql(reply)
+        sql, format_error = parse_reply(reply)
+        if format_error:
+            return sql, None, format_error
         if sql.upper().startswith("CANNOT_ANSWER"):      # the model refused (Phase 5 refusal rule)
             return sql, None, "the question cannot be answered from the available data"
         if not is_safe(sql):
