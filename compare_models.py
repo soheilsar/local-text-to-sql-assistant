@@ -137,6 +137,7 @@ if __name__ == "__main__":
         "gpu_at_start": hwmon.gpu_sample(),
         "on_ac_power": battery.power_plugged if battery else None,
         "ollama_show": hwmon.run_text(["ollama", "show", model]),
+        "ollama_modelfile": hwmon.run_text(["ollama", "show", model, "--modelfile"]),
         "ollama_ps_before": ps_before,
         "git_commit": git("rev-parse", "HEAD").stdout.strip(),
         "tag_commit": git("rev-parse", f"{TAG}^{{commit}}").stdout.strip(),

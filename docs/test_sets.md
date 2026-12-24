@@ -19,12 +19,31 @@ Limits: the last two files were run and analysed, so a development score on them
 templates. Some examples in the prompt were rewritten by someone who had read the old held-out
 questions. A development score is therefore optimistic.
 
-## Held-out set: none yet
-It is written after the prompt is frozen. Commitments, fixed before it exists:
+## New held-out set (written 23 December 2026, after the freeze eval-frozen-v2)
+`heldout_new_tests.py`: 70 questions, 52 answerable and 18 refusals (10 unanswerable, 4 destructive,
+4 injection).
 
-1. The author gets only the schema and the wording and gold-SQL conventions. Not the prompt, the
-   few-shot examples, any development question, or any failure analysis.
-2. The questions use templates and logic combinations absent from the development set.
-3. The author does not see model output on them. The repository owner checks every gold query
-   against its question, then commits the file.
-4. After that, the prompt does not change. The set is run once per model on the frozen prompt.
+Construction: written in a separate chat with no memory and no access to the repository, the prompt,
+the few-shot examples, the development questions or any result. It received only the schema, data
+facts and wording conventions (`docs/heldout_author_brief.md`). The repository owner reviewed every
+gold query against its question. One gold query was edited afterwards so that the tie checker could
+parse it (an ORDER BY alias replaced by the aggregate, same meaning). No model output was seen on any
+of these questions before this point.
+
+Independence filter (`check_independence.py`, thresholds fixed before it was run): a question is
+excluded from the primary set if its word set overlaps a development question at Jaccard 0.5 or
+more, or its gold has the same SQL skeleton as a development gold. 13 of 70 were flagged. Primary
+set: 57 questions (41 answerable; 16 refusals: 10 unanswerable, 4 destructive, 2 injection). The 13
+flagged questions are run as well and reported as a separate subset, "development-like templates".
+They never enter the primary score.
+
+Known limits:
+- Six of the ten unanswerable questions use concepts that also appear in the development set (profit
+  margin, customers, returns, manager, salary, commission); results on them are reported apart from the
+  four with new concepts (units shipped, city, quarterly target, discount).
+- The primary set is harder than the development set by construction (the simple templates were removed),
+  so a lower score mixes a difficulty shift with overfitting.
+- Two answerable questions return every row (departments above 900 per sale or 134 sales; anyone who sold both
+  a Laptop and a Tablet), so they discriminate little.
+- 57 questions: the 95% interval is about +-12 points.
+- The gold queries use window functions and FILTER, which need SQLite 3.30 or newer.

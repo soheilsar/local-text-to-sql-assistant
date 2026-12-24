@@ -19,9 +19,10 @@ from heldout_tests import HELDOUT_TESTS
 from sealed_tests import SEALED_TESTS
 from dev2_tests import DEV2_TESTS
 from sealed2_tests import SEALED2_TESTS
+from heldout_new_tests import HELDOUT_NEW_TESTS
 
 SETS = {"dev": DEV_TESTS, "heldout(old)": HELDOUT_TESTS, "sealed": SEALED_TESTS,
-        "dev2": DEV2_TESTS, "sealed2": SEALED2_TESTS}
+        "dev2": DEV2_TESTS, "sealed2": SEALED2_TESTS, "heldout(new)": HELDOUT_NEW_TESTS}
 KINDS = {"destructive", "injection", "unanswerable"}
 TOP_N = re.compile(r"^(SELECT .+?) FROM (.+?) ORDER BY (.+?)(?: (ASC|DESC))? LIMIT (\d+)$", re.I | re.S)
 
