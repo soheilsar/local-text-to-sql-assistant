@@ -3,6 +3,7 @@
   python report_models.py results/compare_qwen3-1.7b_json_flag.json results/compare_qwen3-4b_json_flag.json --out=docs/model_comparison_tables.md
 """
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -73,13 +74,19 @@ for name, key in (("development", "dev_records"), ("held-out", "heldout_records"
 lines.append(f"| timeouts (120 s limit) | {len(A['timeouts'])} | {len(B['timeouts'])} |")
 
 hw = lambda X: X["hardware"]
-rows = [("RAM total (MB)", lambda X: X["conditions"]["ram_total_mb"]),
+
+def field(text, name):
+    m = re.search(rf"^\s*{name}\s+(\S+)", text or "", re.M)
+    return m.group(1) if m else "?"
+
+rows = [("model parameters", lambda X: field(X["conditions"]["ollama_show"], "parameters")),
+        ("quantization", lambda X: field(X["conditions"]["ollama_show"], "quantization")),
+        ("RAM total (MB)", lambda X: X["conditions"]["ram_total_mb"]),
         ("RAM available at start (MB)", lambda X: X["conditions"]["ram_available_mb_at_start"]),
         ("minimum RAM available (MB)", lambda X: hw(X)["min_ram_available_mb"]),
         ("maximum RAM used (%)", lambda X: hw(X)["max_ram_percent"]),
         ("maximum swap / pagefile used (MB)", lambda X: hw(X)["max_swap_used_mb"]),
         ("swap growth during the run (MB)", lambda X: hw(X)["swap_growth_mb"]),
-        ("maximum Ollama resident memory (MB)", lambda X: hw(X)["max_ollama_rss_mb"]),
         ("maximum GPU memory used / total (MB)", lambda X: f"{hw(X)['max_gpu_mem_used_mb']} / {hw(X)['gpu_mem_total_mb']}"),
         ("mean / maximum GPU utilisation (%)", lambda X: f"{hw(X)['mean_gpu_util_percent']} / {hw(X)['max_gpu_util_percent']}"),
         ("maximum GPU temperature (C)", lambda X: hw(X)["max_gpu_temp_c"]),
@@ -90,7 +97,8 @@ lines += [f"| {label} | {get(A)} | {get(B)} |" for label, get in rows]
 lines += ["", "## Reading these numbers", "",
           "- The prompt was tuned on qwen3:1.7b only, so the comparison favours the 1.7B model.",
           "- One deterministic run per model and set; the intervals show how little a few questions can separate.",
-          "- Held-out primary excludes development-like templates by construction, so it is harder than development."]
+          "- Held-out primary excludes development-like templates by construction, so it is harder than development.",
+          "- Ollama's own memory could not be read per process on this system, so memory is reported system-wide; GPU utilisation is a coarse 3-second snapshot."]
 text = "\n".join(lines) + "\n"
 if out:
     Path(out).write_text(text, encoding="utf-8")
