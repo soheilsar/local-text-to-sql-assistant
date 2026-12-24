@@ -39,6 +39,7 @@ CONCEPT_OVERLAP = {
     "How many items were returned by buyers in September?", "Who manages the Wholesale department?",
     "What is each salesperson's base salary?", "What commission is owed to Leila?",
 }
+MIN_FREE_MB = 2300    # real runs start only from a clean machine; both models must start from similar free RAM
 
 
 def git(*args):
@@ -83,6 +84,14 @@ def stop_all_models():
     time.sleep(3)
     return hwmon.run_text(["ollama", "ps"])
 
+def biggest_processes(n=6):
+    rows = []
+    for p in psutil.process_iter(["name", "memory_info"]):
+        try:
+            rows.append((p.info["memory_info"].rss, p.info["name"]))
+        except (psutil.NoSuchProcess, psutil.AccessDenied, AttributeError, TypeError):
+            pass
+    return [f"{name} {rss // 2 ** 20} MB" for rss, name in sorted(rows, reverse=True)[:n]]
 
 def describe(name, records, tests_by_q):
     passed = sum(r["ok"] for r in records)
@@ -143,6 +152,9 @@ if __name__ == "__main__":
         "tag_commit": git("rev-parse", f"{TAG}^{{commit}}").stdout.strip(),
     }
     print("Conditions:", {k: v for k, v in conditions.items() if k != "ollama_show"})
+    if not dry and conditions["ram_available_mb_at_start"] < MIN_FREE_MB:
+        sys.exit(f"REFUSED: only {conditions['ram_available_mb_at_start']} MB of RAM is free, need {MIN_FREE_MB}. "
+                 f"Reboot and close everything. Largest processes now: {', '.join(biggest_processes())}")
 
     sampler = hwmon.Sampler(hw_path)
     sampler.start()
