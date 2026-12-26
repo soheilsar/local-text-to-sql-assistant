@@ -13,7 +13,7 @@ def load(spec):
     """A run file, or several joined with + (their records are concatenated)."""
     runs = [json.loads(Path(p).read_text(encoding="utf-8")) for p in spec.split("+")]
     merged = dict(runs[0])
-    merged["records"] = [r for run in runs for r in run["records"]]
+    merged["records"] = [r for run in runs for r in (run["dev_records"] if "dev_records" in run else run["records"])]
     return merged
 
 
