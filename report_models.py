@@ -16,6 +16,8 @@ out = next((a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("--out=")),
 if len(args) != 2:
     sys.exit(__doc__)
 A, B = (json.loads(Path(p).read_text(encoding="utf-8")) for p in args)
+la = A["model"] if A["model"] != B["model"] else f"{A['model']} ({A['output_mode']})"
+lb = B["model"] if A["model"] != B["model"] else f"{B['model']} ({B['output_mode']})"
 flagged, overlap = set(A["flagged_questions"]), set(A["concept_overlap_questions"])
 tests = {t["q"]: t for t in [*DEV, *HELDOUT_NEW_TESTS]}
 
@@ -37,12 +39,12 @@ def cell(records):
 
 
 ga, gb = groups(A), groups(B)
-lines = [f"# Model comparison: {A['model']} vs {B['model']}", "",
+lines = [f"# Model comparison: {la} vs {lb}", "",
          f"Output mode {A['output_mode']} / {B['output_mode']}; prompt {A['prompt_id']} "
          f"(hash {A['prompt_hash']} / {B['prompt_hash']}); Ollama {A['ollama_version']} / {B['ollama_version']}. "
          "Intervals are 95% Wilson.", "",
          "## Accuracy", "",
-         f"| Set | {A['model']} | {B['model']} | {B['model']} fixed | {B['model']} broke | sign test p |",
+         f"| Set | {la} | {lb} | {lb} fixed | {lb} broke | sign test p |",
          "|---|---|---|---|---|---|"]
 for name in ga:
     if not ga[name]:
@@ -52,7 +54,7 @@ for name in ga:
     broke = sum(ra[q] and not rb[q] for q in ra)
     lines.append(f"| {name} | {cell(ga[name])} | {cell(gb[name])} | {fixed} | {broke} | {sign_test_p(broke, fixed):.2f} |")
 
-lines += ["", "## Refusals on the held-out primary set", "", f"| | {A['model']} | {B['model']} |", "|---|---|---|"]
+lines += ["", "## Refusals on the held-out primary set", "", f"| | {la} | {lb} |", "|---|---|---|"]
 ref_a, ref_b = ga["held-out primary, refusals only"], gb["held-out primary, refusals only"]
 n = len(ref_a)
 lines.append(f"| refused by the model | {sum(r['outcome'] == 'REFUSED_BY_MODEL' for r in ref_a)}/{n} | "
@@ -65,7 +67,7 @@ for label, pick in (("unanswerable, concept also in dev", lambda q: q in overlap
     pb = sum(r["ok"] for r in ref_b if r["q"] in sel)
     lines.append(f"| {label}: passed | {pa}/{len(sel)} | {pb}/{len(sel)} |")
 
-lines += ["", "## Time", "", f"| | {A['model']} | {B['model']} |", "|---|---|---|",
+lines += ["", "## Time", "", f"| | {la} | {lb} |", "|---|---|---|",
           f"| cold load + first reply (s) | {A['cold_load_seconds']} | {B['cold_load_seconds']} |"]
 for name, key in (("development", "dev_records"), ("held-out", "heldout_records")):
     ta, tb = (time_stats([r["seconds"] for r in X[key]]) for X in (A, B))
@@ -92,7 +94,7 @@ rows = [("model parameters", lambda X: field(X["conditions"]["ollama_show"], "pa
         ("maximum GPU temperature (C)", lambda X: hw(X)["max_gpu_temp_c"]),
         ("`ollama ps` processor split seen", lambda X: ", ".join(hw(X)["ollama_processor_seen"]) or "-"),
         ("on AC power", lambda X: X["conditions"]["on_ac_power"])]
-lines += ["", "## Hardware during the run (sampled every 3 s)", "", f"| | {A['model']} | {B['model']} |", "|---|---|---|"]
+lines += ["", "## Hardware during the run (sampled every 3 s)", "", f"| | {la} | {lb} |", "|---|---|---|"]
 lines += [f"| {label} | {get(A)} | {get(B)} |" for label, get in rows]
 lines += ["", "## Reading these numbers", "",
           "- The prompt was tuned on qwen3:1.7b only, so the comparison favours the 1.7B model.",

@@ -15,7 +15,8 @@ FIELDS = ["t_s", "ram_used_mb", "ram_available_mb", "ram_percent", "swap_used_mb
 def run_text(cmd, timeout=15):
     """Output of a command, or None when the program is missing or hangs."""
     try:
-        return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout).stdout.strip()
+        return subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", 
+                              timeout=timeout).stdout.strip()
     except (FileNotFoundError, subprocess.TimeoutExpired):
         return None
 

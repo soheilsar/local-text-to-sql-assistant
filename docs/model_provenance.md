@@ -33,3 +33,7 @@ Even the Q4_K_M 4B model is split between CPU and GPU: Ollama's default placemen
 part of this phase. The Q5_K_M import was set aside because its quantization differs from the 1.7B's.
 Free RAM fell to 60 MB (4B) and 589 MB (1.7B) during loading, with swap use growing, but the machine was
 already near its limit before loading.
+
+## Template check
+The imported qwen3:4b has `TEMPLATE {{ .Prompt }}` in its Modelfile, but `template_probe.py` showed that the system
+message and example turns reach it like the library 1.7B (prompt tokens 897 vs 901, system message obeyed).

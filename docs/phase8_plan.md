@@ -42,3 +42,9 @@ the 1.7B model's template and parameters (`ollama create qwen3:4b`). The first 4
 repository as `results/flawed_bare_template_compare_qwen3-4b_json_flag.json`, reported as invalid, and the
 corrected run replaces it in the comparison whichever way it comes out. Nothing else changes: same prompt,
 same code, same questions.
+
+### Outcome of the 4B template check
+Probe on 26 December 2026: real prompt 901 tokens (qwen3:1.7b) vs 897 (qwen3:4b); system probe 37 vs 33; both models
+obeyed the PINEAPPLE system message. Both criteria of the rule passed, so the first 4B result stands and no rebuild
+was done. The consistent 4-token difference is probably the empty thinking block that think=false adds for the
+library model; not verified. The enforced JSON schema prevents free-form thinking in both cases.

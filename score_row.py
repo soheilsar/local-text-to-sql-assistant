@@ -13,13 +13,19 @@ if len(args) != 2:
     sys.exit(__doc__)
 path, note = args
 run = json.loads(Path(path).read_text(encoding="utf-8"))
-passed, total = sum(r["ok"] for r in run["records"]), len(run["records"])
 mode = run.get("output_mode", "text")
 dev, held = ("", ""), ("", "")
-if "--heldout" in sys.argv:
-    held = (passed, total)
+if "dev_records" in run:        # a compare_models.py result: development plus the held-out primary set
+    flagged = set(run["flagged_questions"])
+    primary = [r for r in run["heldout_records"] if r["q"] not in flagged]
+    dev = (sum(r["ok"] for r in run["dev_records"]), len(run["dev_records"]))
+    held = (sum(r["ok"] for r in primary), len(primary))
 else:
-    dev = (passed, total)
+    passed, total = sum(r["ok"] for r in run["records"]), len(run["records"])
+    if "--heldout" in sys.argv:
+        held = (passed, total)
+    else:
+        dev = (passed, total)
 fields = [run["prompt_id"], run["prompt_hash"], run["model"], "regex" if mode == "text" else mode,
           dev[0], dev[1], held[0], held[1], run["ollama_version"], path.replace("\\", "/"), note]
 line = ",".join(str(f) if "," not in str(f) else f'"{f}"' for f in fields)
