@@ -117,6 +117,8 @@ if __name__ == "__main__":
     hw_path = out_path.with_name(out_path.stem + "_hw.csv")
 
     s.MODEL, s.OUTPUT_MODE = model, mode
+    if ev.ollama_version() == "unknown":
+        sys.exit(f"Ollama is not reachable at {s.OLLAMA_URL}: start it first (the Ollama app, or `ollama serve` in another window).")
     if not dry:
         problems = guard_problems(model, mode, out_path)
         if (model, mode) in ALLOWED and ev.prompt_hash() != ALLOWED[(model, mode)]:
