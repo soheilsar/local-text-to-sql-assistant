@@ -32,3 +32,13 @@ out of sample. It is reported, and changes nothing.
 - During the 4B run: record `ollama ps` (CPU/GPU split), `nvidia-smi` (VRAM, utilisation) and RAM
   and swap, including any slowdown or swapping.
 - Report accuracy with 95% intervals, time per question (median and mean), and the hardware limits.
+
+## 4B template check (25 December 2026, after the first real runs)
+The imported qwen3:4b has only `TEMPLATE {{ .Prompt }}` in its Modelfile (no chat roles, no stop or sampling
+parameters), unlike the library qwen3:1.7b. `template_probe.py` checks whether the system message and the example
+turns reach both models in the same way. Rule fixed before the probe is run: if the prompt token counts differ
+by more than 10% or the 4B model does not obey the system probe, the 4B model is rebuilt from the same GGUF with
+the 1.7B model's template and parameters (`ollama create qwen3:4b`). The first 4B result is then kept in the
+repository as `results/flawed_bare_template_compare_qwen3-4b_json_flag.json`, reported as invalid, and the
+corrected run replaces it in the comparison whichever way it comes out. Nothing else changes: same prompt,
+same code, same questions.
