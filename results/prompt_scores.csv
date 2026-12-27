@@ -5,8 +5,9 @@ v5_clean,2c45ff6504f9,qwen3:1.7b,json_sql,96,117,,,0.40.3,results/dev117_v5_clea
 v5_clean,4c72db003b07,qwen3:1.7b,json_flag,99,117,,,0.40.3,results/dev117_v5_clean_json_flag.json,"dev117; schema {answerable, sql}, enforced"
 v5_clean,ac81866c3cbb,qwen3:1.7b,control_a,88,117,,,0.40.3,results/dev117_v5_clean_control_a.json,dev117; control: text format plus neutral sentence A
 v5_clean,76771c5d0529,qwen3:1.7b,control_b,93,117,,,0.40.3,results/dev117_v5_clean_control_b.json,dev117; control: text format plus neutral sentence B
-v6,650708f41633,qwen3:1.7b,json_flag,97,117,,,0.40.3,results/dev117_v6_json_flag.json,"dev117; v6 rules on quarters, open-ended dates, existence check"
+v6,650708f41633,qwen3:1.7b,json_flag,97,117,,,0.40.3,results/dev117_v6_json_flag.json,"dev117; v6 rules on quarters, open-ended dates, existence check; REJECTED (fixed 1 of 6 targets, broke 5)"""
 v7,b9b0cdf47a88,qwen3:1.7b,json_flag,98,117,,,0.40.3,results/dev117_v7_json_flag.json,"dev117; v7 schema value lists; REJECTED (fixed 3 of 3 targets, broke 4)"
 v5_clean,4c72db003b07,qwen3:1.7b,json_flag,99,117,25,57,0.40.3,results/compare_qwen3-1.7b_json_flag.json,frozen eval-frozen-v2; held-out = primary 57 of 70
 v5_clean,4c72db003b07,qwen3:4b,json_flag,110,117,35,57,0.40.3,results/compare_qwen3-4b_json_flag.json,frozen eval-frozen-v2; imported GGUF Q4_K_M; held-out = primary 57 of 70
 v5_clean,752dc7608509,qwen3:1.7b,regex,91,117,25,57,0.40.3,results/compare_qwen3-1.7b_text.json,"frozen prompt, plain-text output (secondary run); held-out = primary 57 of 70"
+v5_clean,752dc7608509,qwen3:1.7b,regex,88,117,,,0.40.3,results/dev117_v5_clean_regex.json,"dev117 baseline, plain text (first run; a later re-run gave 91/117, see docs/structured_output.md finding 9)"
