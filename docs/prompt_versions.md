@@ -36,3 +36,7 @@ so further development-set gains would not be distinguishable from noise or show
 Frozen: prompt v5_clean, output mode json_flag, prompt hash 4c72db003b07, tag eval-frozen-v2.
 Known remaining development failures (99/117): 6 routing, 3 broken SQL strings, 4 refusals not made,
 5 wrong results.
+
+## Scores of the frozen version (eval-frozen-v2, prompt v5_clean, json_flag)
+qwen3:1.7b: development 99/117, held-out primary 25/57. qwen3:4b: development 110/117, held-out primary 35/57.
+Rows in results/prompt_scores.csv; details in docs/model_comparison.md.
