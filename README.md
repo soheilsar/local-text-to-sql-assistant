@@ -137,6 +137,7 @@ python run_sealed.py                # the one-time held-out run (51 questions)
 | `seed_data.py`, `build_postgres.py` | Shared sample data and PostgreSQL bootstrap |
 | `run_suite.py`, `check_parity.py`, `check_stability.py` | Two-backend runs and checks |
 | `docs/` | Notes for each development phase, the test-set definitions, and the Phase 8 reports |
+| `docs/phases/` | Goals, changes, rejections, and reasons of each phase individually with similar template.
 
 ## Database
 
