@@ -1,3 +1,5 @@
+> Historical snapshot from the end of Phase 5 (2026-12-11). Current state: README.md and docs/phases/phase-8-model-behaviour-and-measurement.md.
+
 # Project status (as of 2026-12-11)
 
 Local Text-to-SQL Assistant. A local model (Ollama, `qwen3:1.7b`, thinking off, temperature 0, seed 42) turns a question into one SQLite SELECT. The program checks the SQL (`is_safe`), runs it on a read-only connection (`mode=ro`, at most 50 rows) and shows the result in the terminal or on a Flask page (`python app.py`). Developed on Windows 11, 8 GB RAM, GTX 1650 4 GB.
