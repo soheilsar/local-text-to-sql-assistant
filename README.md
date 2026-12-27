@@ -2,7 +2,7 @@
 
 A natural-language database assistant that runs entirely offline. A user types a question in plain language, a small local language model (Qwen3 1.7B, served by Ollama) writes a SQL query, and the program checks the query, runs it against a copy of two read-only views and shows the SQL and the result.
 
-> **Status: working prototype.** Runs on SQLite (default) or PostgreSQL. Both passed 88 of 117 test questions. It can give a wrong answer without any error. Read [Results](#results), [Backends](#backends) and [Known issues and open questions](#known-issues-and-open-questions) before relying on it. 
+> **Status: working prototype.** Runs on SQLite (default) or PostgreSQL. On the Phase 8 frozen configuration qwen3:1.7b answered 99 of 117 development questions and 25 of 57 unseen held-out questions correctly (qwen3:4b: 110 and 35). It can give a wrong answer without any error. Read [Results](#results), [Backends](#backends) and [Known issues and open questions](#known-issues-and-open-questions) before relying on it. 
 
 ## What it does
 
@@ -21,14 +21,14 @@ Example requests:
 ## How it works
 
 ```
-question -> prompt builder -> Ollama (Qwen3 1.7B) -> extract_sql -> is_safe -> DatabaseAdapter (read-only) -> result table
+question -> prompt builder -> Ollama (Qwen3 1.7B) -> parse_reply -> is_safe -> DatabaseAdapter (read-only) -> result table
 ```
 
 | Step | Component | Responsibility | Code |
 |---|---|---|---|
-| 1 | Prompt builder | Combines system prompt, schema, examples and the question into a message list | `build_messages()` |
-| 2 | Model call | Sends the messages to the local Ollama server over HTTP (`localhost:11434`), thinking off, temperature 0 | `chat()` |
-| 3 | SQL extraction | Removes `<think>` blocks and markdown fences | `extract_sql()` |
+| 1 | Prompt builder | Loads the versioned prompt from `prompt_versions/*.yaml` and combines system prompt, schema, examples and the question into a message list | `prompt_loader.py`, `build_messages()` |
+| 2 | Model call | Sends the messages to the local Ollama server over HTTP (`localhost:11434`), thinking off, temperature 0, with a JSON schema (`format`) that forces the reply `{"answerable": bool, "sql": ...}` | `chat()` |
+| 3 | Reply parsing | Reads the JSON reply. The older plain-text mode (`OUTPUT_MODE = "text"`) still exists: it removes `<think>` blocks and markdown fences | `parse_reply()`, `extract_sql()` |
 | 4 | Safety filter | Accepts only a single `SELECT` without write keywords | `is_safe()` |
 | 5 | Execution | The active adapter runs the query read-only, at most 50 rows | `db/` |
 | 6 | Output | Shows the generated SQL, then the columns and rows or the reason for failure | `main()`, `app.py` |
@@ -37,9 +37,9 @@ The model talks to Python through an HTTP API because Ollama is a separate backg
 
 ## Requirements
 
-- Python 3, `requests` and `flask` (`pip install -r requirements.txt`)
+- Python 3, `requests` and `flask` (`pip install -r requirements.txt`); psutilforcompare_models.py
 - [Ollama](https://ollama.com) installed and running
-- A model pulled in Ollama (`qwen3:1.7b` is used for all results below, with Ollama 0.40.3 for the frozen results)
+- A model pulled in Ollama (`qwen3:1.7b` is used for all results below, with Ollama 0.40.3 for the frozen results); qwen3:4b for the comparison (a local import of Qwen3-4B-Q4_K_M.gguf, see docs/model_provenance.md).
 - Developed on Windows 11 with 8 GB RAM and a 4 GB NVIDIA GTX 1650. A 1.7B model at 4-bit quantization needs roughly 1.4 GB of GPU memory.
 - PostgreSQL (optional), with psycopg and pglast from requirements.txt
 
@@ -110,27 +110,34 @@ python run_sealed.py                # the one-time held-out run (51 questions)
 
 | File | Purpose |
 |---|---|
-| `sql_assistant.py` | The assistant: prompt, model call, extraction, safety, execution, interactive loop |
+| `sql_assistant.py` | The assistant: prompt assembly, model call, reply parsing, safety, execution, interactive loop |
 | `app.py`, `templates/` | Flask web page: question box, generated SQL and result table |
 | `evaluate.py` | Judging, scoring, error categories, refusal summary, saving runs |
-| `dev_tests.py`, `heldout_tests.py`, `dev2_tests.py` | Development questions: 15 + 10 + 41 = 66 |
-| `sealed_tests.py`, `sealed2_tests.py` | Held-out questions: 20 + 31 = 51, run once |
-| `prompts.py` | Every prompt variant tried; `v5_clean` is the current one |
-| `phase5_run.py` | Runs prompt variants on the 66 development questions and reports flips |
-| `run_sealed.py` | The one-time held-out run |
+| `test_sets.py` | The single list of the 117 development questions |
+| `dev_tests.py`, `heldout_tests.py`, `dev2_tests.py`, `sealed_tests.py`, `sealed2_tests.py` | Development questions: 15 + 10 + 41 + 20 + 31 = 117 (the last two were held out in Phase 6 and are development data now) |
+| `heldout_new_tests.py` | The new held-out set (70 questions, 57 primary), written after the prompt freeze |
+| `check_independence.py` | Mechanical check of the held-out set against the development set |
+| `prompt_versions/*.yaml`, `prompt_loader.py` | Versioned prompts (`v5_clean` frozen; `v6`, `v7` rejected) and their loader |
+| `prompts.py` | Phase 5 prompt variants, kept as history |
+| `phase5_run.py` | Runs prompt variants on the 117 development questions in any output mode (`--mode=`) |
+| `structured_run.py`, `format_smoke.py` | The structured-output experiment; a check that Ollama enforces `format` |
+| `compare_models.py`, `report_models.py`, `hwmon.py`, `stats_util.py` | Model comparison runner (timing, hardware log, one-time held-out guards) and its report tables |
+| `compare_runs.py`, `failures.py`, `show_question.py`, `score_row.py`, `extraction_check.py`, `template_probe.py` | Analysis helpers |
+| `run_sealed.py` | Retired: the one-time Phase 6 held-out run |
 | `recategorize.py` | Rescores saved runs with the current safety check, scorer and categories |
 | `ablate.py` | Removes one prompt rule at a time and records what flips |
 | `show_failures.py` | Lists the failures of a saved run |
 | `run_all.py`, `repeat_check.py` | Older runners for the 25 original development questions |
 | `scoring.py` | Order-insensitive comparison from an earlier experiment; not used |
-| `check_tests.py` | Validates the gold SQL and few-shot examples |
+| `check_tests.py` | Validates the gold SQL and few-shot examples of every test set, including the new held-out set |
 | `check_read_only.py` | Checks that only the two views can be read, on a temporary database copy |
 | `check_ollama.py` | Confirms Ollama is running and the configured model answers |
 | `build_database.py` | Creates the tables, both views and seeded sample data |
 | `db/` | Dialect and adapter interfaces, SQLite and PostgreSQL backends |
 | `seed_data.py`, `build_postgres.py` | Shared sample data and PostgreSQL bootstrap |
 | `run_suite.py`, `check_parity.py`, `check_stability.py` | Two-backend runs and checks |
-| `docs/` | Notes for each development phase |
+| `docs/` | Notes for each development phase, the test-set definitions, and the Phase 8 reports |
+| `docs/phases/` | Goals, changes, rejections, and reasons of each phase individually with similar template.
 
 ## Database
 
@@ -162,7 +169,7 @@ The system prompt has a role line, a task line ("exactly one SQLite SELECT state
 
 The examples cover a product ranking, a filtered date range, a count, two employee rankings, one refusal and one grouping. Do not put a date range in an example without checking for copying: the model once copied one into unrelated answers.
 
-The prompt is built by build_system_prompt(dialect) in sql_assistant.py
+The prompt lives in `prompt_versions/v5_clean.yaml` (placeholders for the dialect) and is loaded by `load_prompt()`. `docs/prompt_versions.md` lists `v5_clean`, `v6` and `v7` with their results; `v6` and `v7` were tried on development data and rejected.
 
 ## Safety (SQLite)
 
@@ -294,12 +301,31 @@ The summary also reports answerable accuracy, wrong refusals, and refusals and p
 
 **Test sets.**
 
-- **Development (66):** `dev_tests.py`, `heldout_tests.py` (held out once, since seen) and `dev2_tests.py`. The prompt was tuned on these.
-- **Held-out (51):** `sealed_tests.py` (20) and `sealed2_tests.py` (31), run once on the frozen version. `sealed2` shares question templates with `dev2`, so it is less independent. Having been run and analysed, these questions are no longer unseen; further tuning needs a new held-out set.
+- **Development (117):** `dev_tests.py`, `heldout_tests.py`, `dev2_tests.py`, `sealed_tests.py` and `sealed2_tests.py`. The last two were the Phase 6 held-out sets; having been run and analysed they are development data now. The prompt was tuned on the first three.
+- **Held-out (57 primary):** `heldout_new_tests.py`, written after the Phase 8 freeze by a separate chat that never saw the prompt or the development questions. 13 of its 70 questions repeat development templates and are reported apart. Run once per model (`docs/test_sets.md`).
 
-**Determinism.** Temperature 0 and `seed: 42`. Three runs of the earlier prompt on the same day gave the same failures, but a run eleven days earlier scored 2 questions higher. The cause is unknown, so compare runs made under the same setup.
+**Determinism.** Temperature 0 and `seed: 42`. With the enforced JSON schema, two runs on different days were identical. Plain-text runs were not: two runs of the same prompt differed in the SQL of 10 of 117 questions. Differences of about 3 questions on 117 are noise.
 
 ## Results
+### Phase 8 results (frozen at tag `eval-frozen-v2`)
+
+Prompt `v5_clean`, output mode `json_flag` (an enforced JSON schema), temperature 0, SQLite, Ollama 0.40.3. Held-out = 57 questions written after the freeze (docs/test_sets.md).
+
+| | qwen3:1.7b | qwen3:4b |
+|---|---|---|
+| Development (117, in-sample) | 99 (85%) | 110 (94%) |
+| Held-out (57, unseen) | 25 (44%, 95% CI 32-57%) | 35 (61%, 48-73%) |
+| Seconds per question | 2.9 | 4.7 to 5.0 |
+
+- **The 4B model is more accurate on both sets**, although the prompt was tuned on the 1.7B model. Held-out paired sign test p = 0.01, development p = 0.03 (`docs/model_comparison.md`).
+- **Both models fall far from their development score on unseen questions.** That mixes overfitting with a harder set; it cannot be separated here.
+- **Structured output did not improve accuracy.** Regex extraction was never needed (0 of 187 replies changed); `json_flag` gave valid replies and repeatable runs, but the held-out score was identical to plain text (25/57 both). See `docs/structured_output.md`.
+- **Prompt tuning on development data produced no accepted version** (`v6` 97/117, `v7` 98/117 against 99/117).
+- **Hardware.** The 4B model runs 34%/66% on CPU/GPU on the 4 GB card; both models push this 8 GB machine to its memory limit (22 and 211 MB free at the minimum), so nothing else can run beside them.
+
+### Phase 6 results (historical)
+
+`qwen3:1.7b`, thinking off: The 51 held-out questions of this table are development data since Phase 8.
 
 `qwen3:1.7b`, thinking off, temperature 0, prompt `v5_clean`, frozen at tag `eval-frozen-v1`. About 3 seconds per question.
 
@@ -353,11 +379,13 @@ Practices used in the experiments: change one kind of thing at a time, record wh
 ## Known issues and open questions
 
 - Ranking questions about employees often go to the wrong view.
-- Product names are not listed in the schema, and the model sometimes writes them in the plural.
+- Product names: the model sometimes writes them in the plural. Listing the values in the schema (`v7`) fixed that but broke four other questions, so it was rejected.
 - Requests to delete or change data are often not refused. The safety code prevents any change, but the user may get an unrelated or misleading result.
 - Questions about missing data can get an invented query, for example "returned" sales answered with a count for 2024.
 - No query timeout on SQLite, and no logging.
 - Results come from one small synthetic database and say little about a real company schema.
+- In `json_flag` mode the model sometimes writes a stray `}` or drops a closing quote inside the SQL string (3 of 117 development questions at 1.7B).
+- The 4B model needs a machine with nothing else running; with the usual applications open it swaps heavily.
 
 ## Roadmap
 
@@ -370,6 +398,12 @@ Practices used in the experiments: change one kind of thing at a time, record wh
 - [x] Web page (`app.py`)
 - [x] One run on the held-out sets
 - [x] Dialect and adapter layer with a PostgreSQL backend
+- [x] Versioned YAML prompts with a score record
+- [x] Structured output experiment (regex vs JSON schema)
+- [x] New held-out set written after the freeze
+- [x] Model comparison: qwen3:1.7b vs qwen3:4b, with timing and hardware behaviour
+- [ ] Fix employee-ranking routing (repair loop with the error text, or a single view)
+- [ ] A larger held-out set
 ## Troubleshooting
 
 | Symptom | Likely cause |

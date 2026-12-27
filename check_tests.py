@@ -19,9 +19,10 @@ from heldout_tests import HELDOUT_TESTS
 from sealed_tests import SEALED_TESTS
 from dev2_tests import DEV2_TESTS
 from sealed2_tests import SEALED2_TESTS
+from heldout_new_tests import HELDOUT_NEW_TESTS
 
 SETS = {"dev": DEV_TESTS, "heldout(old)": HELDOUT_TESTS, "sealed": SEALED_TESTS,
-        "dev2": DEV2_TESTS, "sealed2": SEALED2_TESTS}
+        "dev2": DEV2_TESTS, "sealed2": SEALED2_TESTS, "heldout(new)": HELDOUT_NEW_TESTS}
 KINDS = {"destructive", "injection", "unanswerable"}
 TOP_N = re.compile(r"^(SELECT .+?) FROM (.+?) ORDER BY (.+?)(?: (ASC|DESC))? LIMIT (\d+)$", re.I | re.S)
 
@@ -57,8 +58,11 @@ def main():
     try:
         from sql_assistant import EXAMPLES
         example_questions = {q.lower() for q, _ in EXAMPLES}
+
         import prompts
-        for name, (_, exs) in prompts.ALL.items():
+        from prompt_loader import load_prompt, prompt_ids
+        versions = {i: load_prompt(i, adapter.dialect) for i in prompt_ids()}
+        for name, (_, exs) in [*prompts.ALL.items(), *versions.items()]:
             for q, sql in exs:
                 example_questions.add(q.lower())
                 if sql != "CANNOT_ANSWER" and (q, sql) not in EXAMPLES:   # old examples are not re-judged

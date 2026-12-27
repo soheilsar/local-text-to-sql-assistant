@@ -24,6 +24,7 @@ def prompt_without(index):
 
 def run(label, prompt):
     s.SYSTEM_PROMPT = prompt          # build_messages() reads this global on every call
+    s.PROMPT_ID = "ablate:" + label.split(":")[0]
     print(f"\n##### {label}")
     records = evaluate(TESTS, retries=0, verbose=False)
     save_records(records, "ablate_" + label.split(":")[0].replace(" ", ""))

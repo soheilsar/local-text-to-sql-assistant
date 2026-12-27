@@ -2,3 +2,5 @@ requests
 flask
 psycopg[binary]
 pglast==8.6
+pyyaml
+pip install psutil
