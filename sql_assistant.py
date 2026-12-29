@@ -5,10 +5,11 @@ import requests
 from db.base import Blocked, QueryError
 from db.factory import create_adapter
 from prompt_loader import load_prompt
+from settings import settings
 
-OLLAMA_URL = "http://localhost:11434/api/chat"
-MODEL = "qwen3:1.7b"
-MAX_ROWS = 50
+OLLAMA_URL = settings.ollama_url
+MODEL = settings.model
+MAX_ROWS = settings.max_rows
 BLOCKED = "blocked by safety check"
 PROMPT_ID = "v5_clean"      # a file in prompt_versions/
 MAX_RETRIES = 0   # repair loop is off by default: it did not help at 1.7B

@@ -11,7 +11,12 @@ import requests
 import sql_assistant as s          # read s.MODEL at call time; a from-import would copy the old value
 from sql_assistant import generate_and_run, run_query, BLOCKED, ADAPTER
 
+from db.sqlite import DB_PATH
 from dev_tests import DEV_TESTS
+
+# Gold and model rows are both cut at MAX_ROWS, so a user's setting must not change a score.
+EVAL_MAX_ROWS = 50
+s.MAX_ROWS = EVAL_MAX_ROWS
 
 
 def normalize(rows):
@@ -151,6 +156,8 @@ def save_records(records, name):
 def evaluate(tests=DEV_TESTS, retries=0, verbose=True):
     model, prompt, prompt_id = s.MODEL, prompt_hash(), s.PROMPT_ID     # fixed for the whole run
     mode = s.OUTPUT_MODE
+    if ADAPTER.dialect.name == "SQLite" and ADAPTER.path != DB_PATH:
+        raise SystemExit(f"Evaluation needs {DB_PATH}, not {ADAPTER.path}. Unset SQLA_SQLITE_PATH.")
     records = []
     for t in tests:
         t0 = time.perf_counter()

@@ -1,7 +1,6 @@
 """PostgreSQL backend. Safety layers: parser allowlist, then a role that can only SELECT the views.
 The password is read by libpq from pgpass.conf (or PGPASSWORD), never from this repo."""
-import os
-
+from settings import settings
 import psycopg
 
 from db import postgres_guard
@@ -26,9 +25,9 @@ class PostgresAdapter(DatabaseAdapter):
 
     def __init__(self):
         self.settings = {
-            "host": os.environ.get("PGHOST", "localhost"),
-            "port": os.environ.get("PGPORT", "5432"),
-            "dbname": os.environ.get("PGDATABASE", "company"),
+            "host": settings.pg_host,
+            "port": settings.pg_port,
+            "dbname": settings.pg_database,
             "user": "assistant_ro",
             "connect_timeout": 5,
             "options": f"-c search_path=public -c statement_timeout={TIMEOUT_MS}",

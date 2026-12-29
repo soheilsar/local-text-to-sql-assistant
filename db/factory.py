@@ -1,10 +1,10 @@
 """Picks the backend from DB_BACKEND. A new backend is a new db/<name>.py with create_adapter()."""
 import importlib
-import os
+from settings import settings
 
 
 def create_adapter(name=None):
-    name = (name or os.environ.get("DB_BACKEND", "sqlite")).strip().lower()
+    name = (name or settings.db_backend).strip().lower()
     try:
         module = importlib.import_module(f"db.{name}")
     except ModuleNotFoundError as e:

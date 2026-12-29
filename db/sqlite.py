@@ -2,6 +2,7 @@ import sqlite3
 from pathlib import Path
 
 from db.base import VIEWS, Blocked, DatabaseAdapter, Dialect, QueryError
+from settings import settings
 
 DB_PATH = Path(__file__).resolve().parent.parent / "company.db"
 
@@ -76,4 +77,4 @@ class SQLiteAdapter(DatabaseAdapter):
 
 
 def create_adapter():
-    return SQLiteAdapter()
+    return SQLiteAdapter(settings.sqlite_path)

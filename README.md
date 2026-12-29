@@ -63,7 +63,7 @@ Ask a question interactively:
 python sql_assistant.py
 ```
 
-The program prints the generated SQL, then the column names and rows, or the reason it could not answer. To change the model, edit `MODEL` in `sql_assistant.py` (after `ollama pull <name>`).
+The program prints the generated SQL, then the column names and rows, or the reason it could not answer.To change the model or other settings, see [Configuration](#configuration).
 
 Use the web page (Flask, local only):
 
@@ -138,6 +138,25 @@ python run_sealed.py                # the one-time held-out run (51 questions)
 | `run_suite.py`, `check_parity.py`, `check_stability.py` | Two-backend runs and checks |
 | `docs/` | Notes for each development phase, the test-set definitions, and the Phase 8 reports |
 | `docs/phases/` | Goals, changes, rejections, and reasons of each phase individually with similar template.
+
+## Configuration
+
+Settings are read by `settings.py`. An environment variable overrides the `.env` file, which overrides the default. Copy `.env.example` to `.env` to start. Invalid values stop the program at startup.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `SQLA_MODEL` | `qwen3:1.7b` | Ollama model name |
+| `SQLA_OLLAMA_URL` | `http://localhost:11434/api/chat` | Full chat endpoint |
+| `SQLA_MAX_ROWS` | `50` | Rows returned, 1 to 1000 |
+| `SQLA_SQLITE_PATH` | `company.db` | Relative paths start at the project folder |
+| `DB_BACKEND` | `sqlite` | `sqlite` or `postgres` |
+| `PGHOST`, `PGPORT`, `PGDATABASE` | `localhost`, `5432`, `company` | PostgreSQL location |
+
+The assistant is offline only while `SQLA_OLLAMA_URL` points to this machine. A remote address sends your questions and the schema to that server.
+
+Evaluation always uses a 50-row limit and, on SQLite, the reference `company.db`. The model setting does apply to evaluation and is recorded in saved runs.
+
+Tests: `pip install -r requirements-dev.txt`, then `python -m pytest`.
 
 ## Database
 

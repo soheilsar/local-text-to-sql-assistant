@@ -5,6 +5,6 @@ venv/
 .vscode/
 .idea/
 runs/
-
+.env
 # rebuilt with: python build_database.py
 company*.db
