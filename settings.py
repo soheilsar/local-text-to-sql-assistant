@@ -6,6 +6,7 @@ from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ROOT = Path(__file__).resolve().parent
+REFERENCE_DB = ROOT / "company.db"     # the database every recorded score was measured on
 
 
 class Settings(BaseSettings):
@@ -26,13 +27,12 @@ class Settings(BaseSettings):
     pg_host: str = Field("localhost", validation_alias="PGHOST")
     pg_port: int = Field(5432, validation_alias="PGPORT")
     pg_database: str = Field("company", validation_alias="PGDATABASE")
-    sqlite_path: Path = ROOT / "company.db"
+    sqlite_path: Path = REFERENCE_DB
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "OFF"] = "INFO"
     log_file: str = "logs/assistant.log"   # or "stderr"
 
     @field_validator("log_level", mode="before")
     @classmethod
-    
     def _upper(cls, level):
         return level.upper()
 
