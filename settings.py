@@ -1,5 +1,6 @@
 """Runtime settings. Precedence: environment variable, then .env file, then the default here."""
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -26,6 +27,14 @@ class Settings(BaseSettings):
     pg_port: int = Field(5432, validation_alias="PGPORT")
     pg_database: str = Field("company", validation_alias="PGDATABASE")
     sqlite_path: Path = ROOT / "company.db"
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "OFF"] = "INFO"
+    log_file: str = "logs/assistant.log"   # or "stderr"
+
+    @field_validator("log_level", mode="before")
+    @classmethod
+    
+    def _upper(cls, level):
+        return level.upper()
 
     @field_validator("sqlite_path")
     @classmethod

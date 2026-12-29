@@ -1,7 +1,12 @@
 import json
+import logging
 import re
+import time
+import uuid
+
 import requests
 
+from assistant_log import log, redact, request_id, setup as setup_logging
 from db.base import Blocked, QueryError
 from db.factory import create_adapter
 from prompt_loader import load_prompt
@@ -79,9 +84,18 @@ def chat(messages):
     }
     if json_key() and MODES[OUTPUT_MODE][1]:
         payload["format"] = SCHEMAS[MODES[OUTPUT_MODE][0]]
-    r = requests.post(OLLAMA_URL, json=payload, timeout=120)
-    r.raise_for_status()
-    return r.json()["message"]["content"]
+    start = time.perf_counter()
+    try:
+        r = requests.post(OLLAMA_URL, json=payload, timeout=120)
+        r.raise_for_status()
+        reply = r.json()["message"]["content"]
+    except Exception as e:       # logged by type only, then re-raised unchanged
+        log("model_call_failed", logging.ERROR, model=MODEL, error=type(e).__name__,
+            duration_ms=round((time.perf_counter() - start) * 1000))
+        raise
+    log("model_call", model=MODEL, prompt=PROMPT_ID, mode=OUTPUT_MODE,
+        duration_ms=round((time.perf_counter() - start) * 1000))
+    return reply
 
 def extract_sql(text):
     """Remove <think> blocks and markdown fences, keep only the SQL."""
@@ -130,6 +144,7 @@ def run_query(sql):
 def generate_and_run(question, retries=MAX_RETRIES, raw_replies=None):
     """Returns (sql, result, error). result is (columns, rows) or None.
     If raw_replies is a list, every unprocessed model reply is appended to it."""
+    request_id.set(uuid.uuid4().hex[:8])
     messages = build_messages(question)
     for attempt in range(retries + 1):
         reply = chat(messages)
@@ -137,24 +152,38 @@ def generate_and_run(question, retries=MAX_RETRIES, raw_replies=None):
             raw_replies.append(reply)
         sql, format_error = parse_reply(reply)
         if format_error:
+            log("format_error", logging.WARNING, error=format_error)
             return sql, None, format_error
         if sql.upper().startswith("CANNOT_ANSWER"):      # the model refused (Phase 5 refusal rule)
+            log("model_refused")
             return sql, None, "the question cannot be answered from the available data"
+        log("sql_generated", attempt=attempt, sql=redact(sql))
         if not is_safe(sql):
+            log("safety_rejected", logging.WARNING, layer="keyword_filter")
             return sql, None, BLOCKED      # final: never retried
+        start = time.perf_counter()
         try:
-            return sql, run_query(sql), None
+            columns, rows = run_query(sql)
         except Blocked:
+            log("safety_rejected", logging.WARNING, layer="database")
             return sql, None, BLOCKED      # final: never retried
         except QueryError as e:
+            log("execution_error", logging.ERROR,
+                error=redact((str(e).splitlines() or [""])[0]))
             if attempt == retries:
                 return sql, None, str(e)
             messages.append({"role": "assistant", "content": sql})
             messages.append({"role": "user", "content":
                 f"That SQL failed with this error: {e}. "
                 f"Return a corrected {ADAPTER.dialect.name} SELECT statement only."})
-            
+        else:
+            log("query_result", rows=len(rows), columns=len(columns),
+                hit_row_limit=len(rows) >= MAX_ROWS,
+                duration_ms=round((time.perf_counter() - start) * 1000))
+            return sql, (columns, rows), None
+
 def main():
+    setup_logging()
     print("Type a question, or press Enter to quit.")
     while True:
         question = input("\nAsk: ").strip()

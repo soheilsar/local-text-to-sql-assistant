@@ -151,12 +151,20 @@ Settings are read by `settings.py`. An environment variable overrides the `.env`
 | `SQLA_SQLITE_PATH` | `company.db` | Relative paths start at the project folder |
 | `DB_BACKEND` | `sqlite` | `sqlite` or `postgres` |
 | `PGHOST`, `PGPORT`, `PGDATABASE` | `localhost`, `5432`, `company` | PostgreSQL location |
+| `SQLA_LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR` or `OFF` |
+| `SQLA_LOG_FILE` | `logs/assistant.log` | A file path, or `stderr` |
 
 The assistant is offline only while `SQLA_OLLAMA_URL` points to this machine. A remote address sends your questions and the schema to that server.
 
 Evaluation always uses a 50-row limit and, on SQLite, the reference `company.db`. The model setting does apply to evaluation and is recorded in saved runs.
 
 Tests: `pip install -r requirements-dev.txt`, then `python -m pytest`.
+
+### Logging
+
+The CLI and web page log one JSON object per line: model calls with timing, generated SQL, refusals, format errors, safety rejections, execution errors, and row and column counts. Events of one question share a `request_id`. The file rotates at about 1 MB and keeps three old copies.
+
+Questions, raw model replies and result rows are not logged. Quoted values and comments are removed from SQL and database errors, but numbers and unquoted words can remain, so keep log files private. Evaluation scripts do not write logs.
 
 ## Database
 

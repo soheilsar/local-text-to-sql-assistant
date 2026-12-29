@@ -6,5 +6,6 @@ venv/
 .idea/
 runs/
 .env
+logs/
 # rebuilt with: python build_database.py
 company*.db
