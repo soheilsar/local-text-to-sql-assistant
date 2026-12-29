@@ -100,7 +100,7 @@ def chat(messages):
 def extract_sql(text):
     """Remove <think> blocks and markdown fences, keep only the SQL."""
     text = re.sub(r"<think>.*?</think>", "", text, flags=re.DOTALL)
-    m = re.search(r"```(?:sql)?\s*(.*?)```", text, re.DOTALL | re.IGNORECASE)
+    m = re.search(r"```(?:(?:sqlite|postgresql|postgres|pgsql|mysql|sql)\b)?\s*(.*?)```", text, re.DOTALL | re.IGNORECASE)
     if m:
         text = m.group(1)
     return text.strip()
