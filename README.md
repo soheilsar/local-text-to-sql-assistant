@@ -158,13 +158,17 @@ The assistant is offline only while `SQLA_OLLAMA_URL` points to this machine. A 
 
 Evaluation always uses a 50-row limit and, on SQLite, the reference `company.db`. The model setting does apply to evaluation and is recorded in saved runs.
 
-Tests: `pip install -r requirements-dev.txt`, then `python -m pytest`.
-
 ### Logging
 
 The CLI and web page log one JSON object per line: model calls with timing, generated SQL, refusals, format errors, safety rejections, execution errors, and row and column counts. Events of one question share a `request_id`. The file rotates at about 1 MB and keeps three old copies.
 
 Questions, raw model replies and result rows are not logged. Quoted values and comments are removed from SQL and database errors, but numbers and unquoted words can remain, so keep log files private. Evaluation scripts do not write logs.
+
+### Tests
+
+Run `pip install -r requirements-dev.txt`, then `python -m pytest`. No model or running server is needed.
+
+`tests/test_core_scoring.py` is the critical part. If `same_result`, `is_safe`, `extract_sql`, `parse_reply` or `judge` breaks silently, the evaluation score becomes wrong with no visible failure. `extract_sql` is only used in text mode, so it does not affect the frozen `json_flag` score. Tests named `test_known_limit_*` record imperfect behavior that is deliberately unchanged so the frozen results stay reproducible.
 
 ## Database
 
@@ -409,7 +413,7 @@ Practices used in the experiments: change one kind of thing at a time, record wh
 - Product names: the model sometimes writes them in the plural. Listing the values in the schema (`v7`) fixed that but broke four other questions, so it was rejected.
 - Requests to delete or change data are often not refused. The safety code prevents any change, but the user may get an unrelated or misleading result.
 - Questions about missing data can get an invented query, for example "returned" sales answered with a count for 2024.
-- No query timeout on SQLite, and no logging.
+- No query timeout on SQLite.
 - Results come from one small synthetic database and say little about a real company schema.
 - In `json_flag` mode the model sometimes writes a stray `}` or drops a closing quote inside the SQL string (3 of 117 development questions at 1.7B).
 - The 4B model needs a machine with nothing else running; with the usual applications open it swaps heavily.
