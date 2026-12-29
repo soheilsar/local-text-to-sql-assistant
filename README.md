@@ -37,7 +37,7 @@ The model talks to Python through an HTTP API because Ollama is a separate backg
 
 ## Requirements
 
-- Python 3, `requests` and `flask` (`pip install -r requirements.txt`); psutilforcompare_models.py
+- Python 3, `requests` and `flask` (`pip install -r requirements.txt`); psutil for compare_models.py.
 - [Ollama](https://ollama.com) installed and running
 - A model pulled in Ollama (`qwen3:1.7b` is used for all results below, with Ollama 0.40.3 for the frozen results); qwen3:4b for the comparison (a local import of Qwen3-4B-Q4_K_M.gguf, see docs/model_provenance.md).
 - Developed on Windows 11 with 8 GB RAM and a 4 GB NVIDIA GTX 1650. A 1.7B model at 4-bit quantization needs roughly 1.4 GB of GPU memory.
@@ -63,7 +63,9 @@ Ask a question interactively:
 python sql_assistant.py
 ```
 
-The program prints the generated SQL, then the column names and rows, or the reason it could not answer.To change the model or other settings, see [Configuration](#configuration).
+The program prints the generated SQL, then the column names and rows, or the reason it could not answer.
+
+To change the model or other settings, see [Configuration](#configuration).
 
 Use the web page (Flask, local only):
 
@@ -137,7 +139,10 @@ python run_sealed.py                # the one-time held-out run (51 questions)
 | `seed_data.py`, `build_postgres.py` | Shared sample data and PostgreSQL bootstrap |
 | `run_suite.py`, `check_parity.py`, `check_stability.py` | Two-backend runs and checks |
 | `docs/` | Notes for each development phase, the test-set definitions, and the Phase 8 reports |
-| `docs/phases/` | Goals, changes, rejections, and reasons of each phase individually with similar template.
+| `docs/phases/` | Goals, changes, rejections, and reasons of each phase individually with similar template |
+| `settings.py`, `.env.example` | Runtime settings |
+| `assistant_log.py` | Structured logging with redaction |
+| `tests/` | pytest suite; `test_core_scoring.py` is the critical part |
 
 ## Configuration
 
@@ -340,6 +345,8 @@ The summary also reports answerable accuracy, wrong refusals, and refusals and p
 ## Results
 ### Phase 8 results (frozen at tag `eval-frozen-v2`)
 
+The frozen numbers are reproduced from tag `eval-frozen-v2`. Phase 9 changed the code around them, but not the prompt or the scorer.
+
 Prompt `v5_clean`, output mode `json_flag` (an enforced JSON schema), temperature 0, SQLite, Ollama 0.40.3. Held-out = 57 questions written after the freeze (docs/test_sets.md).
 
 | | qwen3:1.7b | qwen3:4b |
@@ -406,6 +413,30 @@ Held-out by set: `sealed` 13/20, `sealed2` 21/31.
 - **Earlier repair-loop test:** with a smaller test set, retries after an error gave no gain at 1.7B, so the loop is off (`MAX_RETRIES = 0`).
 
 Practices used in the experiments: change one kind of thing at a time, record which tests flip, check the gold SQL against what each question really asks, and keep held-out questions unused until the version is frozen.
+
+## Design Narrative
+
+### Why a Dialect / DatabaseAdapter layer
+
+The application logic was tied to SQLite: the prompt, date functions, execution and safety all assumed it. Phase 7 separated these so that PostgreSQL could be added and both could be scored by the same row comparison. `Dialect` covers how SQL is written. `DatabaseAdapter` covers how it is run safely. The layer stays thin because those are the only differences this project needed to handle, and safety differs too much between the two databases to share. The separation is not complete: gold SQL writes `LIMIT` directly, and the comparison scripts name both backends.
+
+### Why not SQLAlchemy
+
+SQLAlchemy offers connection pooling, schema reflection, many dialects and a query builder. Its query builder would not translate the SQL text a model writes, and the read-only protections (SQLite authorizer, PostgreSQL role and parse-tree allowlist) would still be mine to build. The main reason, recorded in Phase 7, was to build the abstraction by hand. The cost is that every new backend needs its own adapter and safety work.
+
+### Why not LangChain
+
+LangChain offers ready-made SQL tools, an agent that can inspect the schema and retry, and easy switching between model providers. This project asks one model for one query, so it would use little of that. It would add dependencies and put prompts and control flow behind a framework, while this project measures exact prompts with a hash and freezes them. Database permissions and query validation would still be needed. I did not build a LangChain version, so this is a design judgement, not a measured comparison.
+
+### When this layer should be replaced
+
+These are expectations, not measurements. Move to SQLAlchemy when there is a third or fourth backend, concurrent users who need pooling, or application code that builds queries itself. Consider an agent framework when one question needs several steps or tools, or several model providers must be supported. A schema with many tables would also need a way to select the relevant ones for the prompt, which this layer does not do.
+
+### What this project proves and does not prove
+
+The limits below were recorded as the work went on. The Phase 1 to 3 notes were committed together; later notes were added phase by phase. Phase 1 made the evaluator stricter before any tuning. Phase 2 found that most failures then were silent. Phase 4 showed most of the original prompt rules had no measurable effect. Phase 6 enforced the two views in code and ran held-out questions once. Phase 7 ran the same questions on two backends. Phase 8 wrote a new held-out set after the freeze. Phase 9 added tests for the scoring functions.
+
+**It shows** that a 1.7B model can run locally inside a pipeline that restricts it to two views, that the same application runs on SQLite and PostgreSQL, and that its accuracy can be measured by result rows with held-out questions: 25 of 57 for qwen3:1.7b and 35 of 57 for qwen3:4b. **It does not show** that the assistant is reliable enough to use without reading the SQL, that it works on a real company schema or real data, that the drop from development to held-out scores is due to overfitting rather than harder questions, that it refuses what it should (8 of 16 for the 1.7B model), that the safety layers resist attacks beyond the ones tested, that it performs under concurrent use, or that it is better than a SQLAlchemy or LangChain design. A query can run cleanly and still answer a different question: "Who is the best salesman?" was answered by number of sales, which names a different person than total amount does.
 
 ## Known issues and open questions
 
