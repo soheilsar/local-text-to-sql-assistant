@@ -1,7 +1,9 @@
 from flask import Flask, render_template, request
 
+from assistant_log import setup as setup_logging
 from sql_assistant import generate_and_run, MAX_ROWS
 
+setup_logging()
 app = Flask(__name__)
 
 

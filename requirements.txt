@@ -4,3 +4,4 @@ psycopg[binary]
 pglast==8.6
 pyyaml
 psutil
+pydantic-settings>=2,<3
